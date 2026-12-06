@@ -18,4 +18,5 @@ Rust workspace; later a C# Revit plugin and a TypeScript UI.
 ## Layout
 - `crates/ark-cli/` – the `ark` command (hello world for now)
 
-Plans: see the Code Arch project docs (business plan v0.2, software factory v0.3).
+Full background (decisions, architecture, business plan, factory rules, learning path):
+the `archhub-context` skill in `.claude/skills/`. Read it at the start of each session.

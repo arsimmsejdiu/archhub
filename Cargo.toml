@@ -1,0 +1,16 @@
+# The workspace: one repository, many crates (Rust packages).
+# Every crate lives in crates/<name> and shares the settings below.
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+repository = "https://github.com/arsimmsejdiu/archhub"
+
+# Basic safety from day one. We will make these stricter together.
+[workspace.lints.rust]
+unsafe_code = "forbid"

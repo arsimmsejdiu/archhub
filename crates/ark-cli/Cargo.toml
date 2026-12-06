@@ -1,0 +1,16 @@
+[package]
+name = "ark-cli"
+description = "The `ark` command-line tool for ArchHub."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+# The binary users will type: `ark`
+[[bin]]
+name = "ark"
+path = "src/main.rs"
+
+[lints]
+workspace = true

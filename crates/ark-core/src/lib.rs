@@ -19,6 +19,38 @@ impl std::fmt::Display for ObjectId {
     }
 }
 
+/// Why a string could not be parsed as an [`ObjectId`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ParseObjectIdError {
+    /// The string was not exactly 64 characters long
+    WrongLength(usize),
+    /// The string contained a character that is not `0-9` or `a-f`.
+    InvalidChar {
+        /// Position of the bad character.
+        index: usize,
+        /// The bad character itself.
+        found: char,
+    },
+}
+
+impl std::fmt::Display for ParseObjectIdError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::WrongLength(len) => {
+                write!(f, "object id must be 64 hex characters, got {len}")
+            }
+            Self::InvalidChar { index, found } => {
+                write!(
+                    f,
+                    "invalid character {found:?} at position {index} in object id"
+                )
+            }
+        }
+    }
+}
+
+impl std::error::Error for ParseObjectIdError {}
+
 #[cfg(test)]
 mod tests {
     use super::*;

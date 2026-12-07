@@ -51,6 +51,31 @@ impl std::fmt::Display for ParseObjectIdError {
 
 impl std::error::Error for ParseObjectIdError {}
 
+impl std::str::FromStr for ObjectId {
+    type Err = ParseObjectIdError;
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        if s.len() != 64 {
+            return Err(ParseObjectIdError::WrongLength(s.len()));
+        }
+        let mut bytes = [0u8; 32];
+        for (index, found) in s.chars().enumerate() {
+            let value = match found {
+                '0'..='9' => found as u8 - b'0',
+                'a'..='f' => found as u8 - b'a' + 10,
+                _ => return Err(ParseObjectIdError::InvalidChar { index, found }),
+            };
+            if let Some(byte) = bytes.get_mut(index / 2) {
+                if index % 2 == 0 {
+                    *byte = value << 4;
+                } else {
+                    *byte |= value;
+                }
+            }
+        }
+        Ok(Self(bytes))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -63,5 +88,42 @@ mod tests {
             text.chars()
                 .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
         );
+    }
+
+    #[test]
+    fn parse_roundtrips_display() {
+        let id = ObjectId::of(b"hello");
+        let text = id.to_string();
+        assert_eq!(text.parse::<ObjectId>(), Ok(id));
+    }
+
+    #[test]
+    fn parse_rejects_wrong_length() {
+        assert_eq!(
+            "abc".parse::<ObjectId>(),
+            Err(ParseObjectIdError::WrongLength(3))
+        );
+    }
+
+    #[test]
+    fn parse_rejects_invalid_char() {
+        // 64 characters, all valid except a 'z' at position 10.
+        let text = format!("{}z{}", "0".repeat(10), "0".repeat(53));
+        assert_eq!(
+            text.parse::<ObjectId>(),
+            Err(ParseObjectIdError::InvalidChar {
+                index: 10,
+                found: 'z'
+            })
+        );
+    }
+
+    #[test]
+    fn parse_rejects_uppercase() {
+        let upper = ObjectId::of(b"hello").to_string().to_uppercase();
+        assert!(matches!(
+            upper.parse::<ObjectId>(),
+            Err(ParseObjectIdError::InvalidChar { .. })
+        ));
     }
 }

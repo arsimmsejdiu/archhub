@@ -126,4 +126,19 @@ mod tests {
             Err(ParseObjectIdError::InvalidChar { .. })
         ));
     }
+
+    use proptest::prelude::*;
+
+    proptest! {
+        #[test]
+        fn parse_roundtrips_any_id(bytes: [u8; 32]) {
+            let id = ObjectId(bytes);
+            prop_assert_eq!(id.to_string().parse::<ObjectId>(), Ok(id));
+        }
+
+        #[test]
+        fn parse_never_panics(s in ".*") {
+            let _ = s.parse::<ObjectId>();
+        }
+    }
 }

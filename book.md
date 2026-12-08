@@ -1091,3 +1091,485 @@
 ※ recap: We're on step 3 of learning Rust through ArchHub: property tests for ObjectId, which now pass (all 7 
   tests green). Next, commit with git add Cargo.lock crates/ark-core and message "Add property tests for 
   ObjectId parsing".
+
+  Your commit is in. Before giving you step 4, I'll check that the code I'm about to hand you passes our strict
+  lints, using a scratch copy of the repo:
+
+⏺ Bash(S=/private/tmp/claude-501/s/807664226060/scratchpad/xt && rm -rf $S && mkdir-p $S && cd
+      /Users/arsimsejdiu/Desktop/archhub && git archive HEAD | tar -x -C $S &…)
+  ⎿     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.97.0/index.htm
+     l#single_match_else
+        = note: `-D clippy::single-match-else` implied by `-D warnings`
+     … +16 lines (ctrl+o to expand)
+  ⎿  Shell cwd was reset to /Users/arsimsejdiu/Desktop/archhub
+  ⎿  Allowed by auto mode
+
+⏺ Bash(S=/private/tmp/claude-501/s/807664226060/scratchpad/xt && cd $S && python3 -<<'EOF'
+      p='crates/xtask/src/main.rs'…)
+  ⎿  ==> cargo fmt --all --check
+     ==> cargo clippy --all-targets -- -D warnings
+     ==> cargo test
+     … +7 lines (ctrl+o to expand)
+  ⎿  Shell cwd was reset to /Users/arsimsejdiu/Desktop/archhub
+  ⎿  Allowed by auto mode
+
+⏺ Your commit is in. Step 4 does two things, so I'll split it in two like step 2:
+  - 4a: cargo xtask ci runs fmt, clippy and tests.
+  - 4b: add the dependency rules (ark-core must not depend on tokio, axum and so on).
+
+  I tested 4a in a scratch copy of the repo, so I know it works on your setup.
+
+  4a: cargo xtask ci
+
+  The idea
+
+  Right now "is my code ready?" means remembering three commands. CI on GitHub (step 5) will need the same list,
+  and so will agents. If each one keeps its own list, the lists drift apart. So we write the list once, in
+  Rust, and everyone runs cargo xtask ci.
+
+  xtask is a common Rust convention: a small program inside the workspace that runsyour dev tasks. It's better
+  than a shell script because it's plain Rust: it works on Windows (Qendrim's Revitmachine), it's type-checked,
+  and the same strict lints check it.
+
+  Your task
+
+  1. Create crates/xtask/Cargo.toml:
+  [package]
+  name = "xtask"
+  description = "Developer tasks for ArchHub (cargo xtask ci)."
+  version.workspace = true
+  edition.workspace = true
+  rust-version.workspace = true
+  publish.workspace = true
+  repository.workspace = true
+
+  [lints]
+  workspace = true
+     It lives in crates/, so members = ["crates/*"] picks it up automatically. There are no dependencies: it
+     only calls the cargo program.
+  2. Create crates/xtask/src/main.rs:
+  //! Developer tasks for ArchHub. Run with `cargo xtask <task>`.
+
+  use std::process::{Command, ExitCode};
+
+  fn main() -> ExitCode {
+      let task = std::env::args().nth(1);
+      match task.as_deref() {
+          Some("ci") => ci(),
+          _ => {
+              eprintln!("usage: cargo xtask ci");
+              ExitCode::FAILURE
+          }
+      }
+  }
+
+  /// Runs every check CI runs, cheapest first. Stops at the first failure.
+  fn ci() -> ExitCode {
+      let steps: [&[&str]; 3] = [
+          &["fmt", "--all", "--check"],
+          &["clippy", "--all-targets", "--", "-D", "warnings"],
+          &["test"],
+      ];
+      for args in steps {
+          println!("==> cargo {}", args.join(" "));
+          let passed = Command::new("cargo")
+              .args(args)
+              .status()
+              .is_ok_and(|status| status.success());
+          if !passed {
+              eprintln!("FAILED: cargo {}", args.join(" "));
+              return ExitCode::FAILURE;
+          }
+      }
+      println!("all checks passed");
+      ExitCode::SUCCESS
+  }
+     What the new pieces mean:
+     - ExitCode is the program's exit code: success = 0, failure = 1. CI and scripts only look at this number,
+       so main returns it.
+     - std::env::args().nth(1) is the first word after the program name (ci). It's an Option<String> because the
+       user may not type anything. .as_deref() turns it into an Option<&str>, so you can compare it with "ci".
+     - Command::new("cargo").args(...).status() runs cargo fmt ... and waits for itto finish. It returns a
+       Result, because cargo might not even start.
+     - .is_ok_and(|status| status.success()) means "it started and it succeeded". This handles the error without
+       unwrap (which our lints forbid).
+     - -D warnings turns clippy warnings into errors, so CI can never pass with warnings.
+     - The steps go cheapest first, as the factory rule says: fmt takes milliseconds, tests take longest.
+  3. Create .cargo/config.toml at the repo root (a new folder):
+  [alias]
+  xtask = "run --quiet --package xtask --"
+     This teaches cargo a new subcommand: cargo xtask ci becomes cargo run --package xtask -- ci.
+  4. Run cargo xtask ci.
+
+  Heads up: it will fail, on purpose
+
+  The code in task 2 has one thing our pedantic clippy rejects. Your new tool will catch a problem in its own 
+  code on its first run. That's the factory working. Read the clippy message, fix it the way clippy suggests,
+  and run cargo xtask ci again until you see all checks passed.
+
+  Then also try cargo xtask with no task, and check the exit code with echo $?. It should be 1.
+
+  Question
+
+  Why does ci() stop at the first failure instead of running all three steps and reporting everything at the
+  end? There are good arguments both ways. Tell me which you'd pick.
+
+  When it passes, tell me and I'll check it before you commit.
+
+✻ Cogitated for 47s · done 11:36 AM
+
+※ recap: You're building ArchHub's Rust core step by step, and you're now on step 4a: a `cargo xtask ci` command
+  that runs fmt, clippy and the tests. Next, create the two xtask files and `.cargo/config.toml`, then run 
+  `cargo xtask ci` and fix the clippy error it reports.
+
+❯ mismatched types                                                                                              
+  expected ExitCode, found ()rustcClick for full compiler diagnostic                                            
+  main.rs(3, 4): implicitly returns () as its body has no tail or return expression                             
+
+  Read 1 file (ctrl+o to expand)
+
+⏺ Nothing is wrong yet. The file is just half-written, and your editor checks it asyou type. Right now main is
+  only this:
+
+  fn main() -> ExitCode {
+      let task = std::env::args().nth(1);
+  }
+
+  Why the compiler complains: -> ExitCode is a promise that main returns an ExitCode. In Rust, a function
+  returns the value of its last expression, written without a semicolon. Your function ends with let task = 
+  ...;, which is a statement, not a value, so the body returns () ("nothing"). () isn't an ExitCode, so you get
+  a type mismatch.
+
+  The fix is just to finish the function. The match after the let is the last expression, and every branch of it
+  gives an ExitCode:
+
+  fn main() -> ExitCode {
+      let task = std::env::args().nth(1);
+      match task.as_deref() {
+          Some("ci") => ci(),          // ci() returns an ExitCode
+          _ => {
+              eprintln!("usage: cargo xtask ci");
+              ExitCode::FAILURE        // no semicolon, so this is the value
+          }
+      }                                // no semicolon, so the match is the return value
+  }
+
+  Small experiment to try: put a ; after ExitCode::FAILURE and watch the same errorcome back. One semicolon
+  turns a value into a statement.
+
+  Also:
+  - Paste in the rest of the file too: the //! doc line at the top and the ci() function. Without the //! line,
+    the missing_docs lint will warn.
+  - When you're done, run cargo xtask ci. Remember that the clippy failure on its first run is expected.
+
+✻ Crunched for 8s · done 12:11 PM
+
+※ recap: You're on step 4a, building a `cargo xtask ci` command that runs fmt, clippy and tests in one go. Next,
+  finish `crates/xtask/src/main.rs` with the `match` and the `ci()` function, then run `cargo xtask ci`.
+
+❯ mismatched types                                                                                              
+  expected ExitCode, found ()rustcClick for full compiler diagnostic                                            
+  main.rs(10, 30): remove this semicolon to return this value                                                   
+
+⏺ That's the semicolon experiment, and the compiler's hint points right at it. I looked at your file and there
+  are three things to fix:
+
+  1. Line 10: remove the semicolon (this is the error you pasted)
+              ExitCode::FAILURE      // not ExitCode::FAILURE;
+  With the ;, that branch gives () instead of an ExitCode.
+
+  2. Lines 1–3: the //! line must be the very first line of the file
+  //! Developer tasks for ArchHub. Run with `cargo xtask <task>`.
+
+  use std::process::{Command, ExitCode};
+  Why: //! is an inner doc comment. It documents the thing it sits inside, here thewhole crate. Rust only
+  allows it at the top, before any code. A /// comment is different: it documents the item that comes after it,
+  like your ci() function. The compiler will raise this error once the semicolon one is fixed.
+  reporting everything at the end? There are good arguments both ways. Tell me
+  which you'd pick.
+
+  When it passes, tell me and I'll check it before you commit.
+
+✻ Cogitated for 47s · done 11:36 AM
+
+※ recap: You're building ArchHub's Rust core step by step, and you're now on
+  step 4a: a `cargo xtask ci` command that runs fmt, clippy and the tests. Next,
+  create the two xtask files and `.cargo/config.toml`, then run `cargo xtask
+  ci` and fix the clippy error it reports.
+
+❯ mismatched types                                                              
+  expected ExitCode, found ()rustcClick for full compiler diagnostic            
+  main.rs(3, 4): implicitly returns () as its body has no tail or return        
+  expression                                                                    
+
+  Read 1 file (ctrl+o to expand)
+
+⏺ Nothing is wrong yet. The file is just half-written, and your editor checks it
+  as you type. Right now main is only this:
+
+  fn main() -> ExitCode {
+      let task = std::env::args().nth(1);
+  }
+
+  Why the compiler complains: -> ExitCode is a promise that main returns an
+  ExitCode. In Rust, a function returns the value of its last expression,
+  written without a semicolon. Your function ends with let task = ...;, which is
+  a statement, not a value, so the body returns () ("nothing"). () isn't an
+  ExitCode, so you get a type mismatch.
+
+  The fix is just to finish the function. The match after the let is the last
+  expression, and every branch of it gives an ExitCode:
+
+  fn main() -> ExitCode {
+      let task = std::env::args().nth(1);
+      match task.as_deref() {
+          Some("ci") => ci(),          // ci() returns an ExitCode
+          _ => {
+              eprintln!("usage: cargo xtask ci");
+              ExitCode::FAILURE        // no semicolon, so this is the value
+          }
+      }                                // no semicolon, so the match is the
+  return value
+  }
+
+  Small experiment to try: put a ; after ExitCode::FAILURE and watch the same
+  error come back. One semicolon turns a value into a statement.
+
+  Also:
+  - Paste in the rest of the file too: the //! doc line at the top and the ci()
+    function. Without the //! line, the missing_docs lint will warn.
+  - When you're done, run cargo xtask ci. Remember that the clippy failure on
+    its first run is expected.
+
+✻ Crunched for 8s · done 12:11 PM
+
+※ recap: You're on step 4a, building a `cargo xtask ci` command that runs fmt,
+  clippy and tests in one go. Next, finish `crates/xtask/src/main.rs` with the
+  `match` and the `ci()` function, then run `cargo xtask ci`.
+
+❯ mismatched types                                                              
+  expected ExitCode, found ()rustcClick for full compiler diagnostic            
+  main.rs(10, 30): remove this semicolon to return this value                   
+
+⏺ That's the semicolon experiment, and the compiler's hint points right at it. I
+  looked at your file and there are three things to fix:
+
+  1. Line 10: remove the semicolon (this is the error you pasted)
+              ExitCode::FAILURE      // not ExitCode::FAILURE;
+  With the ;, that branch gives () instead of an ExitCode.
+
+  2. Lines 1–3: the //! line must be the very first line of the file
+  //! Developer tasks for ArchHub. Run with `cargo xtask <task>`.
+
+
+  use std::process::{Command, ExitCode};
+  Why: //! is an inner doc comment. It documents the thing it sits inside, here the
+  whole crate. Rust only allows it at the top, before any code. A /// comment is
+  different: it documents the item that comes after it, like your ci() function. The
+  compiler will raise this error once the semicolon one is fixed.
+
+  3. Line 19: typo, --al-targets → --all-targets
+
+  The compiler can't catch this one: it's only text inside a string. You'd find it
+  at runtime, when cargo xtask ci prints FAILED: cargo clippy --al-targets ... and
+  clippy reports an unknown argument. That's a good lesson in itself: strings escape
+  the type checker. Try running it once with the typo still in to see the failure,
+  then fix it.
+
+  After those three fixes, cargo xtask ci should reach the planned pedantic clippy
+  failure. Read what it suggests and fix that too.
+
+✻ Churned for 5s · done 12:29 PM
+
+❯ we have been using match for descructuring a single patern i have used if else so 
+  all the code passes without error                                                 
+
+⏺ Bash(cat -n crates/xtask/src/main.rs crates/xtask/Cargo.toml .cargo/config.toml;
+      cargo xtask ci 2>&1 | grep -E "==>|FAILED|passed|test result|warning|error";
+      echo "e…)
+  ⎿       1  //! Developer tasks for ArchHub. Run with `cargo xtask <task>`.
+          2
+          3  use std::process::{Command, ExitCode};
+     … +59 lines (ctrl+o to expand)
+  ⎿  Allowed by auto mode
+
+⏺ That's the right fix. cargo xtask ci now runs all three steps and prints all 
+  checks passed, and cargo xtask with no task prints the usage line and exits with
+  1. All three files look good.
+
+  Why clippy pushed you there (the lint is single_match_else): a match says "here
+  are several cases". With only one real pattern and a catch-all _, it's really an
+  "if this, else that", and if let ... else says exactly that. Pedantic clippy wants
+  the code to say what it means.
+
+  Your version is good. Here's one more way you'll see in Rust code:
+  if task.as_deref() == Some("ci") {
+  This works because Option<&str> can be compared with ==. Use this when you only
+  need a yes/no answer. Use if let when you need to pull a value out of the pattern,
+  like if let Some(name) = task { ... }. Either is fine here.
+
+  Commit 4a:
+  git add .cargo crates/xtask Cargo.lock
+  git commit -m "Add cargo xtask ci running fmt, clippy and tests"
+  (Cargo.lock changed because the workspace has a new crate.)
+
+  The open question from before still stands: should ci() stop at the first failure,
+  or run everything and report at the end? Give me your answer and then we'll do
+  4b: teaching xtask ci to fail if ark-core ever depends on tokio, reqwest, axum and
+  the other crates on the banned list.
+
+✻ Brewed for 8s · done 12:47 PM
+
+❯ what do you suggestm should it stop at the first failure or run everything and    
+  report all                                                                        
+  
+⏺ Keep it as it is: stop at the first failure. Three reasons:
+
+  1. Later failures are often just echoes of the first. If the code doesn't compile,
+     clippy fails and every test fails. Running everything would bury the one real
+     error under a pile of copies.
+  2. It matches the agent loop in the factory rules: run the checks cheapest first,
+     read the failure, fix it, run again. You (or an agent) only ever deal with one
+     problem at a time, and it's always the cheapest one to fix.
+  3. It's faster. A formatting mistake is reported in under a second, not after the
+     whole test run.
+
+  The argument for running everything is real, but it only matters when the run is
+  slow and far away, like CI on GitHub. Waiting 5 minutes to learn about a fmt
+  error, fixing it, then waiting another 5 for the clippy error hurts. We'll solve
+  that in step 5 without changing xtask: GitHub Actions can run fmt, clippy and
+  tests as separate jobs in parallel, so a pull request shows every failure at once.
+
+  So locally, stop early; on CI, run everything in parallel. If we ever want both
+  locally, a --keep-going flag is a small addition, but we don't need it now.
+
+  Once 4a is committed, tell me and we'll start 4b, the dependency rules.
+
+✻ Cogitated for 6s · done 12:52 PM
+
+❯ done commited, now 4b                                                             
+
+⏺ Bash(git log --oneline -1 && git status --short;
+      S=/private/tmp/claude-501/s/807664226060/scratchpad/xt4b && rm -rf $S && mkdir
+      -p $S && git archive HEAD | tar -x -C…)
+  ⎿  55d55f2 Add cargo xtask ci running fmt, clippy and tests
+     /// Crates `ark-core` must never depend on, directly or indirectly.
+     /// `ark-core` stays sync and offline: no async runtime, network, database
+     … +53 lines (ctrl+o to expand)
+  ⎿  Shell cwd was reset to /Users/arsimsejdiu/Desktop/archhub
+  ⎿  (timeout 5m)
+  ⎿  Allowed by auto mode
+
+⏺ 4a is committed. I tested 4b in a scratch copy of the repo first: it passes on the
+  current code and fails as soon as tokio is added to ark-core.
+
+  4b: Dependency rules for ark-core
+
+  The idea
+
+  The architecture says ark-core stays sync and offline. It's the part that must
+  never lose data, so it should be small, simple and easy to test. No async runtime
+  (tokio), no network (reqwest, hyper, axum), no database (sqlx), no UI (tauri).
+
+  Today that's only a sentence in a doc. Someone, a future agent or you at 2am, will
+  one day run cargo add tokio -p ark-core "just for one thing". Following the trust
+  ladder, we move this rule up from a doc people must remember to a check that
+  fails. cargo xtask ci will refuse a banned crate, even one that comes in
+  indirectly through another dependency.
+
+  The tool for this is cargo tree. It prints every crate a package depends on,
+  including the dependencies of its dependencies. Try it now:
+  cargo tree -p ark-core -e normal --prefix none --format "{p}"
+  You'll see ark-core, blake3, arrayvec, and so on: one crate per line, name first.
+  - -e normal means real dependencies only. It skips dev-dependencies (proptest),
+    because tests are allowed to use anything.
+  - --prefix none removes the tree lines (├──), so each line starts with the crate
+    name.
+
+  Your task
+
+  1. In crates/xtask/src/main.rs, add this above ci():
+  /// Crates `ark-core` must never depend on, directly or indirectly.
+  /// `ark-core` stays sync and offline: no async runtime, network, database or UI.
+  const BANNED_IN_CORE: [&str; 6] = ["tokio", "reqwest", "hyper", "axum", "sqlx",
+  "tauri"];
+
+  /// Returns `true` if no banned crate appears in `ark-core`'s dependency tree.
+  fn check_core_deps() -> bool {
+      println!("==> dependency rules for ark-core");
+      let output = Command::new("cargo")
+          .args([
+              "tree", "-p", "ark-core", "-e", "normal", "--prefix", "none",
+  "--format", "{p}",
+          ])
+          .output();
+      let Ok(output) = output else {
+          eprintln!("FAILED: could not run cargo tree");
+          return false;
+      };
+      if !output.status.success() {
+          eprintln!("FAILED: cargo tree");
+          return false;
+      }
+      let tree = String::from_utf8_lossy(&output.stdout);
+      let mut ok = true;
+      for line in tree.lines() {
+          let name = line.split_whitespace().next().unwrap_or_default();
+          if BANNED_IN_CORE.contains(&name) {
+              eprintln!("FAILED: ark-core must not depend on {name}");
+              ok = false;
+          }
+      }
+      ok
+  }
+  2. At the very start of ci(), before let steps, add:
+      if !check_core_deps() {
+          return ExitCode::FAILURE;
+      }
+     It goes first because it's cheap: cargo tree compiles nothing.
+  3. Run cargo xtask ci. The first line should now say ==> dependency rules for 
+     ark-core, and the run should end with all checks passed.
+
+  The new pieces
+
+  - const is a value fixed at compile time. [&str; 6] means exactly 6 string slices.
+    Add a 7th name without changing the 6 and the compiler stops you.
+  - .output() vs .status(): in 4a we only needed to know whether cargo succeeded, so
+    .status() let it print straight to your terminal. Here we need to read what it
+    prints, so .output() captures it into output.stdout (raw bytes, a Vec<u8>).
+  - let Ok(output) = output else { ... }; is called let-else. It means "if this
+    matches Ok, give me the value inside; otherwise run the else block, which must
+    leave the function (return)". It's the clean way to say "get the value or bail
+    out", with no unwrap. After this line, output is the real value, not a Result.
+  - String::from_utf8_lossy turns bytes into text. "Lossy" means any invalid byte
+    becomes � instead of causing an error. That's fine for reading tool output.
+  - .unwrap_or_default() gives the value, or "" for an empty line. This doesn't
+    panic, so our unwrap_used lint allows it.
+  - let mut ok = true and the loop don't stop early. Unlike the steps in ci(), here
+    we report every banned crate, because they're all independent problems and
+    there's no echo effect.
+
+  Break it on purpose
+
+  cargo add tokio -p ark-core
+  cargo xtask ci        # should print: FAILED: ark-core must not depend on tokio
+  echo $?               # 1
+  cargo remove tokio -p ark-core
+  cargo xtask ci        # green again
+  Afterwards, run git status and check that crates/ark-core/Cargo.toml shows no
+  changes.
+
+  Question
+
+  Why check the whole cargo tree instead of just reading crates/ark-core/Cargo.toml
+  for the word "tokio"? Think about what happens when someone adds a
+  harmless-looking crate.
+
+  Tell me when it's green and I'll check it before you commit.
+
+✻ Cogitated for 44s · done 12:54 PM
+
+※ recap: We're on step 4: making `cargo xtask ci` the one command that runs every 
+  check, and 4a is committed. Next, add `check_core_deps()` and the banned-crate 
+  list to `crates/xtask/src/main.rs`, then run `cargo xtask ci` and the tokio 
+  break-it test.

@@ -84,9 +84,26 @@ Key ideas:
 - Phase 4 (15–24): ArchHub AI, RFIs, field markups, as-built, standards check, SSO, self-hosting.
 - Phase 5: more apps (3ds Max, Rhino, AutoCAD, ArchiCAD), IFC compare.
 
-## Current status (6 Dec 2026)
-- Repo `arsimmsejdiu/archhub` (public for now; may go private again). First commit: workspace, pinned Rust 1.97, hello-world `ark` CLI with one test, README, CLAUDE.md.
-- Factory "first four weeks" not started yet; Arsim wants to build it with Claude step by step.
+## Current status (16 Dec 2026)
+- Repo `arsimmsejdiu/archhub` (public for now; may go private again). Pinned Rust 1.97.0 (`rust-toolchain.toml` with rustfmt + clippy).
+- Crates: `ark-cli` (hello world, 1 test), `ark-core`, `xtask`. 8 tests green.
+- `book.md` (repo root) is a raw transcript of the step 2–4 sessions. Read it for detail.
+- **Steps 1–4 of the learning path are done:**
+  1. Strict workspace lints: `unsafe_code = forbid`, `missing_docs = warn`, clippy `pedantic` plus deny `unwrap_used`, `dbg_macro`, `todo`.
+  2. `ark-core`: `ObjectId([u8; 32])` newtype (BLAKE3), derives Debug/Clone/Copy/PartialEq/Eq/Hash; `Display` as lowercase 64-char hex; `FromStr` with `ParseObjectIdError` (wrong length / `InvalidChar { .. }`; uppercase rejected), implements `std::error::Error`. Unit tests caught a real parser bug (Arsim wrote `== 2` instead of `== 0`).
+  3. proptest (dev-dependency of `ark-core` only): roundtrip property tests. A `<< 3` vs `<< 4` break-it experiment showed shrinking. Commit `proptest-regressions/` only when it records a real bug.
+  4. `cargo xtask ci` (alias in `.cargo/config.toml`): dependency rules first (`cargo tree -p ark-core -e normal`, bans tokio/reqwest/hyper/axum/sqlx/tauri), then fmt --check, clippy -D warnings, test. Stops at the first failure.
+- **Step 5 is next**, split into 5a (xtask subtasks `deps|fmt|clippy|test`, with `ci` running them all via `CHECKS.iter().all(..)`), 5b (GitHub Actions matrix: one parallel job per subtask, `fail-fast: false`) and 5c (cargo-deny as a new subtask).
+  - Promised in session 4: locally xtask stops early, but **CI runs fmt, clippy and tests as separate parallel jobs** so a PR shows every failure at once.
+- Factory docs (`docs/`, LESSONS.md, etc.) do not exist yet (step 6).
+
+### Gotchas Arsim has already hit (move to docs/LESSONS.md in step 6)
+- `cargo add` run at the root put `[dev-dependencies]` in the virtual manifest, so Cargo refused it. Use `-p <crate>`. A shared version would go in `[workspace.dependencies]`.
+- Test-only code (proptest) placed after the closing `}` of `mod tests` didn't compile, because dev-deps only exist under `#[cfg(test)]`.
+- `//!` must be the first line of a file; `///` documents the next item.
+- Strings escape the type checker: the typo `--al-targets` in xtask args only failed at runtime.
+- clippy `single_match_else`: use `if let … else` instead of a one-arm `match`.
+- Session style: Arsim sometimes asks Claude to write the tests or edit the file directly ("change it on the file"). That's fine when he asks; otherwise he types.
 
 ## Learning path (next steps, one concept each)
 1. Strict lints in `Cargo.toml` (why each one exists), fix what they flag.

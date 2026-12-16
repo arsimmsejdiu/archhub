@@ -1573,3 +1573,390 @@
   check, and 4a is committed. Next, add `check_core_deps()` and the banned-crate 
   list to `crates/xtask/src/main.rs`, then run `cargo xtask ci` and the tokio 
   break-it test.
+
+  I rewrote step 5 as three parts. Before giving you 5a, I tried it in a scratch copy: cargo xtask ci passes, each subtask returns the right exit code on its
+  own, and an unknown task prints the usage line and exits with 1. I also updated the skill's status line to match.
+
+  - 5a (now): split xtask into subtasks
+  - 5b: GitHub Actions runs one parallel job per subtask
+  - 5c: cargo-deny becomes one more subtask
+
+  Step 5a: xtask subtasks
+
+  The idea: CI needs to run fmt, clippy and tests as separate jobs. If each job typed itsown cargo clippy … line, CI's flags and your laptop's flags would drift
+  apart one day, and you'd get "green locally, red on CI." So each check becomes a named subtask (cargo xtask fmt, cargo xtask clippy, …), and both CI and ci
+  call those same subtasks. Each check is still written in exactly one place.
+
+  Tasks (all in crates/xtask/src/main.rs)
+
+  1. Replace fn main() with this, and put the CHECKS constant above it:
+
+  /// Every check, cheapest first. `ci` runs them in this order.
+  const CHECKS: [&str; 4] = ["deps", "fmt", "clippy", "test"];
+
+  fn main() -> ExitCode {
+      let task = std::env::args().nth(1).unwrap_or_default();
+      let result = if task == "ci" {
+          Some(ci())
+      } else {
+          run_check(&task)
+      };
+      match result {
+          Some(true) => ExitCode::SUCCESS,
+          Some(false) => ExitCode::FAILURE,
+          None => {
+              eprintln!("usage: cargo xtask <ci|deps|fmt|clippy|test>");
+              ExitCode::FAILURE
+          }
+      }
+  }
+
+  2. Add these two functions below main:
+
+  /// Runs one check by name. `None` means there is no check with that name.
+  fn run_check(name: &str) -> Option<bool> {
+      let passed = match name {
+          "deps" => check_core_deps(),
+          "fmt" => cargo(&["fmt", "--all", "--check"]),
+          "clippy" => cargo(&["clippy", "--all-targets", "--", "-D", "warnings"]),
+          "test" => cargo(&["test"]),
+          _ => return None,
+      };
+      Some(passed)
+  }
+
+  /// Runs `cargo <args>` and returns `true` if it succeeded.
+  fn cargo(args: &[&str]) -> bool {
+      println!("==> cargo {}", args.join(" "));
+      let passed = Command::new("cargo")
+          .args(args)
+          .status()
+          .is_ok_and(|status| status.success());
+      if !passed {
+          eprintln!("FAILED: cargo {}", args.join(" "));
+      }
+      passed
+  }
+
+  3. Replace the whole old ci() (the steps array and the loop) with:
+
+  /// Runs every check, cheapest first. Stops at the first failure.
+  fn ci() -> bool {
+      let passed = CHECKS.iter().all(|check| run_check(check) == Some(true));
+      if passed {
+          println!("all checks passed");
+      }
+      passed
+  }
+
+  4. Leave BANNED_IN_CORE and check_core_deps() as they are.
+  5. Run cargo xtask ci (it should end with all checks passed), then cargo xtask fmt, then cargo xtask nope (it should print the usage line).
+
+  The new pieces
+
+  - Option<bool> has three answers: passed, failed, or "no such check". A plain bool would mix up a typo like cargo xtask fmtt with a real failure.
+  - _ => return None: inside a match, one arm can leave the whole function early. The other arms produce the bool that ends up in passed.
+  - ci() now returns bool, not ExitCode: only main decides the exit code. The helper functions report what happened, and main turns that into what the shell
+    sees.
+  - &[&str]: a slice, meaning "some number of strings". That's why cargo can take 1 argument (test) or 5 (clippy …) without fixed array sizes like [&str; 3].
+  - .all(...): goes through CHECKS and stops at the first false. That's your "stop at thefirst failure" rule in one line, so the old loop and early return are
+    no longer needed.
+
+  Break it on purpose
+
+  Add fn  x(){} to crates/ark-cli/src/main.rs. Then:
+  - cargo xtask ci should stop at fmt and never print ==> cargo clippy. That's .all() stopping early.
+  - cargo xtask test should still pass, because it only runs tests.
+
+  Remove the line afterwards.
+
+  Question: in 5b, every CI job runs one subtask and they all run at the same time. So why does the order in CHECKS still matter?
+
+  Tell me when it's green and I'll check your file before you commit (suggested message: Split xtask ci into named checks).
+
+✻ Worked for 55s · done 10:52 AM
+
+※ recap: We're on step 5, which sets up CI on GitHub with parallel jobs, and the current part is 5a: splitting xtask into named checks (deps, fmt, clippy, test).
+  Next, type the new main, run_check, cargo and ci functions into crates/xtask/src/main.rs, then run cargo xtask ci. (turn off recaps in /config)
+
+❯ i have these functions already writen should i delete these and replace them with these you wrote                                                              
+
+⏺ Bash(cat -n crates/xtask/src/main.rs; git status --short)
+  ⎿       1  //! Developer tasks for ArchHub. Run with `cargo xtask <task>`.
+          2
+          3  use std::process::{Command, ExitCode};
+     … +91 lines (ctrl+o to expand)
+  ⎿  Allowed by auto mode
+
+⏺ No. Keep what you wrote and change only one function. Here's where your file stands:
+
+  ┌───────┬──────────────────────────────────┬─────────────────────────────┐
+  │ Lines │               What               │             Do              │
+  ├───────┼──────────────────────────────────┼─────────────────────────────┤
+  │ 5–23  │ CHECKS + new main                │ ✅ done, keep               │
+  ├───────┼──────────────────────────────────┼─────────────────────────────┤
+  │ 25–35 │ run_check                        │ ✅ done, keep               │
+  ├───────┼──────────────────────────────────┼─────────────────────────────┤
+  │ 37–67 │ BANNED_IN_CORE + check_core_deps │ ✅ keep as it is, unchanged │
+  ├───────┼──────────────────────────────────┼─────────────────────────────┤
+  │ —     │ cargo()                          │ ❌ missing, add it          │
+  ├───────┼──────────────────────────────────┼─────────────────────────────┤
+  │ 69–92 │ old ci()                         │ ❌ replace it               │
+  └───────┴──────────────────────────────────┴─────────────────────────────┘
+
+  Tasks
+
+  1. Delete the old ci() (lines 69–92) and put the new one in its place. The new one returns bool and uses CHECKS.iter().all(...).
+  2. Add fn cargo(args: &[&str]) -> bool from my last message. Put it right after run_check (after line 35).
+  3. Run cargo xtask ci.
+
+  Why you're deleting the old ci(): almost all of its body moves somewhere
+          Some(ci())
+      } else {
+          run_check(&task)
+      };
+      match result {
+          Some(true) => ExitCode::SUCCESS,
+          Some(false) => ExitCode::FAILURE,
+          None => {
+              eprintln!("usage: cargo xtask <ci|deps|fmt|clippy|test>");
+              ExitCode::FAILURE
+          }
+      }
+  }
+
+  2. Add these two functions below main:
+
+  /// Runs one check by name. `None` means there is no check with that
+  name.
+  fn run_check(name: &str) -> Option<bool> {
+      let passed = match name {
+          "deps" => check_core_deps(),
+          "fmt" => cargo(&["fmt", "--all", "--check"]),
+          "clippy" => cargo(&["clippy", "--all-targets", "--", "-D",
+  "warnings"]),
+          "test" => cargo(&["test"]),
+          _ => return None,
+      };
+      Some(passed)
+  }
+
+  /// Runs `cargo <args>` and returns `true` if it succeeded.
+  fn cargo(args: &[&str]) -> bool {
+      println!("==> cargo {}", args.join(" "));
+      let passed = Command::new("cargo")
+          .args(args)
+          .status()
+          .is_ok_and(|status| status.success());
+      if !passed {
+          eprintln!("FAILED: cargo {}", args.join(" "));
+      }
+      passed
+  }
+
+  3. Replace the whole old ci() (the steps array and the loop) with:
+
+  /// Runs every check, cheapest first. Stops at the first failure.
+  fn ci() -> bool {
+      let passed = CHECKS.iter().all(|check| run_check(check) ==
+  Some(true));
+      if passed {
+          println!("all checks passed");
+      }
+      passed
+  }
+
+  4. Leave BANNED_IN_CORE and check_core_deps() as they are.
+  5. Run cargo xtask ci (it should end with all checks passed), then cargo
+     xtask fmt, then cargo xtask nope (it should print the usage line).
+
+  The new pieces
+
+  - Option<bool> has three answers: passed, failed, or "no such check". A
+    plain bool would mix up a typo like cargo xtask fmtt with a real
+    failure.
+  - _ => return None: inside a match, one arm can leave the whole function
+    early. The other arms produce the bool that ends up in passed.
+  - ci() now returns bool, not ExitCode: only main decides the exit code.
+    The helper functions report what happened, and main turns that into
+    what the shell sees.
+  - &[&str]: a slice, meaning "some number of strings". That's why cargo
+    can take 1 argument (test) or 5 (clippy …) without fixed array sizes
+    like [&str; 3].
+  - .all(...): goes through CHECKS and stops at the first false. That's
+    your "stop at the first failure" rule in one line, so the old loop and
+    early return are no longer needed.
+
+  Break it on purpose
+
+  Add fn  x(){} to crates/ark-cli/src/main.rs. Then:
+  - cargo xtask ci should stop at fmt and never print ==> cargo clippy.
+    That's .all() stopping early.
+  - cargo xtask test should still pass, because it only runs tests.
+
+  Remove the line afterwards.
+
+  Question: in 5b, every CI job runs one subtask and they all run at the
+  same time. So why does the order in CHECKS still matter?
+
+  Tell me when it's green and I'll check your file before you commit
+  (suggested message: Split xtask ci into named checks).
+
+✻ Worked for 55s · done 10:52 AM
+
+※ recap: We're on step 5, which sets up CI on GitHub with parallel jobs,
+  and the current part is 5a: splitting xtask into named checks (deps, fmt,
+  clippy, test). Next, type the new main, run_check, cargo and ci
+  functions into crates/xtask/src/main.rs, then run cargo xtask ci. (turn
+  off recaps in /config)
+
+❯ i have these functions already writen should i delete these and replace  
+  them with these you wrote                                                
+
+⏺ Bash(cat -n crates/xtask/src/main.rs; git status --short)
+  ⎿       1  //! Developer tasks for ArchHub. Run with `cargo xtask
+     <tas
+     k>`.
+          2
+     … +91 lines (ctrl+o to expand)
+  ⎿  Allowed by auto mode
+
+⏺ No. Keep what you wrote and change only one function. Here's where your
+  file stands:
+
+  ┌───────┬────────────────────────────────┬───────────────────────────┐
+  │ Lines │              What              │            Do             │
+  ├───────┼────────────────────────────────┼───────────────────────────┤
+  │ 5–23  │ CHECKS + new main              │ ✅ done, keep             │
+  ├───────┼────────────────────────────────┼───────────────────────────┤
+  │ 25–35 │ run_check                      │ ✅ done, keep             │
+  ├───────┼────────────────────────────────┼───────────────────────────┤
+  │ 37–67 │ BANNED_IN_CORE +               │ ✅ keep as it is,         │
+  │       │ check_core_deps                │ unchanged                 │
+  ├───────┼────────────────────────────────┼───────────────────────────┤
+  │ —     │ cargo()                        │ ❌ missing, add it        │
+  ├───────┼────────────────────────────────┼───────────────────────────┤
+  │ 69–92 │ old ci()                       │ ❌ replace it             │
+  └───────┴────────────────────────────────┴───────────────────────────┘
+
+  Tasks
+
+  1. Delete the old ci() (lines 69–92) and put the new one in its place.
+     The new one returns bool and uses CHECKS.iter().all(...).
+  2. Add fn cargo(args: &[&str]) -> bool from my last message. Put it right
+     after run_check (after line 35).
+  3. Run cargo xtask ci.
+
+  1. Delete the old ci() (lines 69–92) and put the new one in its place. The new one returns bool and uses
+     CHECKS.iter().all(...).
+  2. Add fn cargo(args: &[&str]) -> bool from my last message. Put it right after run_check (after line 35).
+  3. Run cargo xtask ci.
+
+  Why you're deleting the old ci(): almost all of its body moves somewhere else. Look at lines 80–88: the
+  println!, Command::new("cargo")…status() and eprintln!("FAILED…") lines are what's inside the new cargo(). The
+  new main, run_check, cargo and ci functions into crates/xtask/src/main.rs, then run
+  cargo xtask ci. (turn off recaps in /config)
+
+❯ i have these functions already writen should i delete these and replace them with these 
+  you wrote                                                                               
+
+⏺ Bash(cat -n crates/xtask/src/main.rs; git status --short)
+  ⎿       1  //! Developer tasks for ArchHub. Run with `cargo xtask <task>`.
+          2
+          3  use std::process::{Command, ExitCode};
+     … +91 lines (ctrl+o to expand)
+
+  ⎿  Allowed by auto mode
+
+⏺ No. Keep what you wrote and change only one function. Here's where your file stands:
+
+  ┌───────┬──────────────────────────────────┬─────────────────────────────┐
+  │ Lines │               What               │             Do              │
+  ├───────┼──────────────────────────────────┼─────────────────────────────┤
+  │ 5–23  │ CHECKS + new main                │ ✅ done, keep               │
+  ├───────┼──────────────────────────────────┼─────────────────────────────┤
+  │ 25–35 │ run_check                        │ ✅ done, keep               │
+  ├───────┼──────────────────────────────────┼─────────────────────────────┤
+  │ 37–67 │ BANNED_IN_CORE + check_core_deps │ ✅ keep as it is, unchanged │
+  ├───────┼──────────────────────────────────┼─────────────────────────────┤
+  │ —     │ cargo()                          │ ❌ missing, add it          │
+  ├───────┼──────────────────────────────────┼─────────────────────────────┤
+  │ 69–92 │ old ci()                         │ ❌ replace it               │
+  └───────┴──────────────────────────────────┴─────────────────────────────┘
+
+  Tasks
+
+  1. Delete the old ci() (lines 69–92) and put the new one in its place. The new one
+     returns bool and uses CHECKS.iter().all(...).
+  2. Add fn cargo(args: &[&str]) -> bool from my last message. Put it right after
+     run_check (after line 35).
+  3. Run cargo xtask ci.
+
+  Why you're deleting the old ci(): almost all of its body moves somewhere else. Look at
+  lines 80–88: the println!, Command::new("cargo")…status() and eprintln!("FAILED…") lines
+  are what's inside the new cargo(). The steps array became the arms of run_check, and
+  the for loop with its early return became .all(). Nothing is lost. It's split up so that
+  each check can also run alone.
+
+  Right now the file doesn't compile, because run_check calls a cargo() function that
+  doesn't exist yet and main expects ci() to return bool. Running cargo build before step
+  1 is a good way to see the compiler point at those two spots.
+
+✻ Worked for 8s · done 11:02 AM
+
+※ recap: We're on step 5a, splitting xtask into named checks so CI can run them as
+  parallel jobs. Next, replace the old ci() in crates/xtask/src/main.rs with the new bool
+  version, add the cargo() helper, and run cargo xtask ci. (turn off recaps in /config)
+
+❯ cargo xtask                                                                             
+  fmt                                                                                     
+  ==> cargo fmt --all --check                                                             
+                                                                                          
+   ~/De/archhub  main !2  cargo xtask                                                     
+  nope                                                                                    
+  usage: cargo xtask <ci|deps|fmt|clippy|test>                                            
+
+⏺ Bash(sed -n 35,60p crates/xtask/src/main.rs; tail -12 crates/xtask/src/main.rs; cargo
+      xtask ci 2>&1 | grep -E "==>|FAILED|passed|warning|error"; for t in ci deps fmt…)
+  ⎿  }
+
+     /// Runs `cargo <args>` and returns `true` if it succeeded.
+     … +52 lines (ctrl+o to expand)
+  ⎿  Allowed by auto mode
+
+⏺ Step 5a works. I checked your file and ran every subtask:
+
+  ┌───────────────────────┬───────────────────────────────────────────────────────────┐
+  │        Command        │                         Exit code                         │
+  ├───────────────────────┼───────────────────────────────────────────────────────────┤
+  │ ci                    │ 0, runs deps → fmt → clippy → test, then prints all       │
+  │                       │ checks passed                                             │
+  ├───────────────────────┼───────────────────────────────────────────────────────────┤
+  │ deps, fmt, clippy,    │ 0 each                                                    │
+  │ test                  │                                                           │
+  ├───────────────────────┼───────────────────────────────────────────────────────────┤
+  │ nope                  │ 1 + usage line                                            │
+  └───────────────────────┴───────────────────────────────────────────────────────────┘
+
+  The file is laid out well too. cargo() sits right after run_check, where you can see it
+  being used.
+
+  cargo xtask fmt printing only ==> cargo fmt --all --check with nothing after it is
+  correct. fmt --check prints nothing when the formatting is fine. It only speaks up when
+  something is wrong. If you didn't do the break-it test (fn  x(){} in ark-cli) yet, try
+  it now to see the failure output and confirm ci never reaches clippy.
+
+  Commit
+
+  Two commits, because they're two separate changes:
+  git add crates/xtask
+  git commit -m "Split xtask ci into named checks"
+
+  git add .claude/skills
+  git commit -m "Update ArchHub context status"
+
+  The open question
+
+  In 5b every CI job runs one subtask at the same time as the others. So why does the
+  order in CHECKS still matter? Answer it, and then we'll write the GitHub Actions
+  workflow (5b).

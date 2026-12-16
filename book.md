@@ -1960,3 +1960,51 @@
   In 5b every CI job runs one subtask at the same time as the others. So why does the
   order in CHECKS still matter? Answer it, and then we'll write the GitHub Actions
   workflow (5b).
+
+  Explain ? in 5b, every CI job runs one subtask and they all run at the same time. So    
+  why does the order in CHECKS still matter?                                              
+  
+⏺ What the question is asking
+
+  There are two places that run your checks, and they work differently:
+
+  1. On your laptop: cargo xtask ci
+  deps → fmt → clippy → test     (one after another, stops at the first ✗)
+
+  2. On GitHub (5b): four jobs at the same time
+  job 1: cargo xtask deps    ┐
+  job 2: cargo xtask fmt     │  all start together,
+  job 3: cargo xtask clippy  │  none waits for another
+  job 4: cargo xtask test    ┘
+
+  On GitHub, nothing runs "first", so the order in CHECKS has no effect there. The
+  question is: if the order makes no difference on CI, why did we still bother putting the
+  cheapest check first?
+
+  Hint: look at which place still reads CHECKS in order, and what .all() does when it hits
+  a failure.
+
+  The answer
+
+  The order matters for the local run. CHECKS is used by ci() on your laptop (and by an AI
+  agent working in the repo), and there .all() stops at the first failure. Cheapest first
+  means:
+
+  - A formatting mistake shows up in under 1 second instead of after a full clippy + test
+    run.
+  - You always fix the cheapest problem first. That's the agent loop from the factory
+    rules: run checks cheapest first, fix, run again.
+
+  On CI the order doesn't matter, because there you want every failure at once. The run is
+  slow and far away, so waiting for a fix-and-retry round per error hurts.
+
+  The same list serves both places: stop early locally, run everything in parallel on CI.
+  That's the rule we decided in step 4, now built into the code.
+
+  Once both commits are in, say "5b" and we'll write the workflow.
+
+✻ Brewed for 8s · done 11:12 AM
+
+※ recap: We're on step 5, getting CI running on GitHub, and 5a (splitting xtask into named
+  checks) is working. Next, make the two commits for the xtask and skill changes, then 
+  say "5b" to write the GitHub Actions workflow. (turn off recaps in /config)

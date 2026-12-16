@@ -2,14 +2,49 @@
 
 use std::process::{Command, ExitCode};
 
+/// Every check, cheapest first. `ci` runs them in this order.
+const CHECKS: [&str; 4] = ["deps", "fmt", "clippy", "test"];
+
 fn main() -> ExitCode {
-    let task = std::env::args().nth(1);
-    if let Some("ci") = task.as_deref() {
-        ci()
+    let task = std::env::args().nth(1).unwrap_or_default();
+    let result = if task == "ci" {
+        Some(ci())
     } else {
-        eprintln!("usage: cargo xtask ci");
-        ExitCode::FAILURE
+        run_check(&task)
+    };
+    match result {
+        Some(true) => ExitCode::SUCCESS,
+        Some(false) => ExitCode::FAILURE,
+        None => {
+            eprintln!("usage: cargo xtask <ci|deps|fmt|clippy|test>");
+            ExitCode::FAILURE
+        }
     }
+}
+
+/// Runs one check by name. `None` means there is no check with that name.
+fn run_check(name: &str) -> Option<bool> {
+    let passed = match name {
+        "deps" => check_core_deps(),
+        "fmt" => cargo(&["fmt", "--all", "--check"]),
+        "clippy" => cargo(&["clippy", "--all-targets", "--", "-D", "warnings"]),
+        "test" => cargo(&["test"]),
+        _ => return None,
+    };
+    Some(passed)
+}
+
+/// Runs `cargo <args>` and returns `true` if it succeeded.
+fn cargo(args: &[&str]) -> bool {
+    println!("==> cargo {}", args.join(" "));
+    let passed = Command::new("cargo")
+        .args(args)
+        .status()
+        .is_ok_and(|status| status.success());
+    if !passed {
+        eprintln!("FAILED: cargo {}", args.join(" "));
+    }
+    passed
 }
 
 /// Crates `ark-core` must never depend on, directly or indirectly.
@@ -44,27 +79,11 @@ fn check_core_deps() -> bool {
     ok
 }
 
-/// Runs every check CI runs, cheapest first. Stops at the first failure.
-fn ci() -> ExitCode {
-    if !check_core_deps() {
-        return ExitCode::FAILURE;
+/// Runs every check, cheapest first. Stops at the first failure.
+fn ci() -> bool {
+    let passed = CHECKS.iter().all(|check| run_check(check) == Some(true));
+    if passed {
+        println!("all checks passed");
     }
-    let steps: [&[&str]; 3] = [
-        &["fmt", "--all", "--check"],
-        &["clippy", "--all-targets", "--", "-D", "warnings"],
-        &["test"],
-    ];
-    for args in steps {
-        println!("==> cargo {}", args.join(" "));
-        let passed = Command::new("cargo")
-            .args(args)
-            .status()
-            .is_ok_and(|status| status.success());
-        if !passed {
-            eprintln!("FAILED: cargo {}", args.join(" "));
-            return ExitCode::FAILURE;
-        }
-    }
-    println!("all checks passed");
-    ExitCode::SUCCESS
+    passed
 }

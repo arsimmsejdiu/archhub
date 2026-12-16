@@ -2008,3 +2008,126 @@
 ※ recap: We're on step 5, getting CI running on GitHub, and 5a (splitting xtask into named
   checks) is working. Next, make the two commits for the xtask and skill changes, then 
   say "5b" to write the GitHub Actions workflow. (turn off recaps in /config)
+
+Step 5b: GitHub Actions with parallel jobs
+
+  The idea: you push and GitHub starts four fresh Linux machines. Each one runs one
+  subtask. A PR then shows four separate ✓/✗ marks, so you see every failure at once. You
+  write the job once, and a matrix creates the four copies.
+
+  Tasks
+
+  1. Create .github/workflows/ci.yml (with the leading dot) and type:
+
+  name: CI
+
+  on:
+    push:
+      branches: [main]
+    pull_request:
+
+  jobs:
+    check:
+      name: ${{ matrix.check }}
+      runs-on: ubuntu-latest
+      strategy:
+        fail-fast: false
+        matrix:
+          check: [deps, fmt, clippy, test]
+      steps:
+        - uses: actions/checkout@v7
+        - uses: Swatinem/rust-cache@v2
+        - run: cargo xtask ${{ matrix.check }}
+
+  2. Commit and push:
+  git add .github
+  git commit -m "Run xtask checks as parallel CI jobs"
+  git push
+  3. On GitHub, open the Actions tab. You should see four jobs: deps, fmt, clippy, test.
+
+  Why each piece
+
+  - on: runs on pushes to main and on every pull request, so a branch is checked before it
+    merges. That's the evidence for Lead gate 1.
+  - matrix: check: [...]: GitHub makes one job per value and fills in ${{ matrix.check }}.
+    It's the same list as CHECKS, but CI runs the four at the same time instead of one
+    after another.
+  - fail-fast: false: by default GitHub cancels the other jobs as soon as one fails.
+    That's the opposite of what we want here, because we want every failure at once.
+    Without this line the matrix would just be a slower cargo xtask ci.
+  - name: ${{ matrix.check }}: the PR shows "clippy ✗" instead of "check (clippy) ✗".
+  - There's no "install Rust" step: the runner already has rustup. The first cargo command
+    reads rust-toolchain.toml and installs exactly 1.97.0 with clippy and rustfmt, so CI
+    uses the same compiler as your laptop.
+  - rust-cache keeps the downloaded crates and target/ between runs. Without it, every run
+    builds from scratch.
+  - actions/checkout@v7 is the current major version (I checked: v7.0.1). The @v7 part
+    pins the major version, so a breaking v8 can't change your CI without you knowing.
+
+  Break it on purpose
+
+  After the first green run, on a branch:
+  git switch -c break-ci
+  Add fn  x(){} to crates/ark-cli/src/main.rs, commit it, push it, and open a PR. You
+  should see fmt ✗, while deps, clippy and test still finish on their own. That's
+  fail-fast: false working. Close the PR afterwards without merging, then delete the
+  branch.
+
+  Question: the first run will be slow (a few minutes) and later runs will be faster.
+  Which two things are the slow first run spending its time on, that later runs skip?
+
+  Tell me when it has run and paste the result (or the link), and I'll look at it.
+
+✻ Crunched for 17s · done 11:16 AM
+
+※ recap: We're on step 5b: getting GitHub Actions to run the four xtask checks as parallel
+  jobs on every push and pull request. Next, create .github/workflows/ci.yml, commit it 
+  and push, then paste the Actions result here.
+
+I checked GitHub directly: the run for d5161db passed, with all four jobs (deps, fmt,
+  clippy, test) green. Every push to main and every pull request is now checked
+  automatically, and a failure shows up on its own job.
+
+  One thing to tidy, not urgent: the YAML is valid, but the indentation is uneven. push:
+  is 4 spaces in, branches: is 5, and check: is 4, while the convention is 2 per level.
+  YAML only needs siblings to line up with each other, so it works. Still, uneven
+  indentation is how the last two errors started. If you fix it, also add a newline at the
+  end of the file, because the last line currently has none. Commit it as Tidy CI 
+  workflow indentation.
+
+  Before 5c
+
+  1. Break it on purpose (if you haven't yet): make a break-ci branch, add fn  x(){} to
+     crates/ark-cli/src/main.rs and open a PR. Only fmt should go ✗ while the other three
+     finish. That shows fail-fast: false working. Close the PR without merging.
+  2. Question: the first run took a few minutes and later runs are faster. Which two
+     things did the first run spend its time on, that later runs skip?
+
+  Answer the question, and then we'll do 5c: cargo-deny. It will check the licenses of
+  every dependency, known security advisories and crates from unknown sources, and it
+  becomes the fifth subtask in CHECKS.
+
+✻ Cooked for 10s · done 11:31 AM
+
+❯ answer it for me                                                                        
+
+⏺ The first run spends its time on two things that Swatinem/rust-cache saves for later
+  runs:
+
+  1. Downloading the dependencies. Cargo fetches every crate in Cargo.lock (blake3,
+     proptest and all of their dependencies) from crates.io into ~/.cargo/registry. The
+     cache stores that folder, so later runs don't download anything.
+  2. Compiling the dependencies. This is the slow part. blake3, proptest and the rest get
+     compiled into target/. The cache stores the compiled dependencies too, so later runs
+     only rebuild your crates (ark-core, ark-cli, xtask), which takes a few seconds.
+
+  What the cache does not skip: installing Rust 1.97.0 itself. rustup reads
+  rust-toolchain.toml and installs the compiler fresh on every run. It takes about 20–30
+  seconds, so we don't bother caching it.
+
+  When the cache is thrown away: the cache key includes a hash of Cargo.lock and the Rust
+  version. When you add a dependency or bump Rust, the next run builds from scratch again,
+  so the slow first run happens once more. That's on purpose, so a stale cache can never
+  hide a build problem.
+
+  Ready for 5c: cargo-deny whenever you are.

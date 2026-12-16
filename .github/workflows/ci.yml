@@ -12,8 +12,10 @@ jobs:
       strategy:
         fail-fast: false
         matrix:
-          check: [deps, fmt, clippy, test]
+          check: [deps, fmt, deny, clippy, test]
       steps:
         - uses: actions/checkout@v7
         - uses: Swatinem/rust-cache@v2
+        - if: matrix.check == 'deny'
+          uses: taiki-e/install-action@cargo-deny
         - run: cargo xtask ${{ matrix.check }}

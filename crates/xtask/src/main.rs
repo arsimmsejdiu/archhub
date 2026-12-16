@@ -3,7 +3,7 @@
 use std::process::{Command, ExitCode};
 
 /// Every check, cheapest first. `ci` runs them in this order.
-const CHECKS: [&str; 4] = ["deps", "fmt", "clippy", "test"];
+const CHECKS: [&str; 5] = ["deps", "fmt", "deny", "clippy", "test"];
 
 fn main() -> ExitCode {
     let task = std::env::args().nth(1).unwrap_or_default();
@@ -16,7 +16,7 @@ fn main() -> ExitCode {
         Some(true) => ExitCode::SUCCESS,
         Some(false) => ExitCode::FAILURE,
         None => {
-            eprintln!("usage: cargo xtask <ci|deps|fmt|clippy|test>");
+            eprintln!("usage: cargo xtask <ci|deps|fmt|deny|clippy|test>");
             ExitCode::FAILURE
         }
     }
@@ -29,6 +29,7 @@ fn run_check(name: &str) -> Option<bool> {
         "fmt" => cargo(&["fmt", "--all", "--check"]),
         "clippy" => cargo(&["clippy", "--all-targets", "--", "-D", "warnings"]),
         "test" => cargo(&["test"]),
+        "deny" => cargo(&["deny", "check"]),
         _ => return None,
     };
     Some(passed)

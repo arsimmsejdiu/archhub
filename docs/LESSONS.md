@@ -5,16 +5,19 @@ Each entry names the trust-ladder level that now catches it:
 1 architecture · 2 static check · 3 rule/doc · 4 review · 5 verification.
 
 ## Strings escape the type checker (2026-12)
+
 - **What:** `--al-targets` typo in an xtask argument compiled fine and only failed at runtime.
 - **Why:** the compiler checks Rust, not the text inside strings.
 - **Now caught by:** 2. `cargo xtask ci` runs clippy with those exact args, so a typo fails CI.
 
 ## Tests catch logic bugs that types cannot (2026-12)
+
 - **What:** the hex parser checked `== 2` where it meant `== 0`. It compiled and passed clippy.
 - **Why:** types and lints check shape, not meaning. A wrong number has the right type.
 - **Now caught by:** 5. Unit tests and proptest roundtrips (`parse(display(id)) == id`) in `ark-core`.
 
 ## `cargo add` at the root edits the virtual manifest (2026-12)
+
 - **What:** `cargo add --dev proptest` from the repo root put `[dev-dependencies]` in the
   root `Cargo.toml`, and Cargo refused to load the workspace.
 - **Why:** the root is a virtual manifest (`[workspace]` only, no `[package]`); dependencies
@@ -22,6 +25,7 @@ Each entry names the trust-ladder level that now catches it:
 - **Now caught by:** 2. Cargo rejects the file. Habit: always `cargo add -p <crate>`.
 
 ## Dev-dependencies only exist inside `#[cfg(test)]` (2026-12)
+
 - **What:** proptest code placed after the closing `}` of `mod tests` failed with
   "cannot find crate proptest".
 - **Why:** code outside the test module is compiled into the real library, which cannot see
@@ -29,11 +33,13 @@ Each entry names the trust-ladder level that now catches it:
 - **Now caught by:** 2. The compiler.
 
 ## `//!` must come first; `///` documents the next item (2026-12)
+
 - **What:** a crate doc comment below `use` lines did not compile.
 - **Why:** `//!` documents the thing it is inside (the crate) and is only allowed at the top.
 - **Now caught by:** 2. The compiler, plus `missing_docs` reminds us to write it.
 
 ## TOML keys use hyphens, Rust uses underscores (2026-12)
+
 - **What:** `confidence_threshold` in `deny.toml` was rejected; the key is `confidence-threshold`.
 - **Why:** to TOML `_` and `-` are different characters. Cargo's files use hyphens
   (`rust-version`, `dev-dependencies`); Rust identifiers use underscores.
@@ -41,14 +47,17 @@ Each entry names the trust-ladder level that now catches it:
   keys would not, so prefer strict tools.
 
 ## YAML indentation is structure (2026-12)
+
 - **What:** `ci.yml` failed twice to parse ("nested mappings", "must start at the same column").
 - **Why:** sibling keys must start in the same column; a stray indent changes what belongs
   to what. Off by one space is enough.
 - **Now caught by:** 2. GitHub and the editor reject invalid YAML. Habit: 2 spaces per level,
   and in a step list the keys after `- ` line up under the first key, not under the `-`.
 
-## The `;` bug
-- **What:** The four functions ended with `;` and returned nothing.
-- **Why:** `expected Option<&[u8]>, found ()`, the function expexted to return a value, when the function ended with a semicolon,
-  it got a mismatch and found empty.
-- **Now caught by** Rust compiler caught the error than after analyzing the code i faund that at the end of the function ityped a semicolon
+## A trailing `;` turns a return value into `()` (2026-12)
+
+- **What:** four `MemStore` methods ended with `self.objects.len();` and failed with
+  `expected usize, found ()`.
+- **Why:** the last expression _without_ `;` is the function's return value. A `;` makes
+  it a statement: the value is computed, thrown away, and the function returns `()`.
+- **Now caught by:** 2. The compiler (type mismatch); its hint says "remove this semicolon".

@@ -5,8 +5,9 @@ Newest status first; done items keep their commit so you can `git show` them.
 
 ## Now
 
-- **Phase 0** (months 1–2): Rust core and CLI. Foundations done; object store next.
-- **Next step:** 7, typed, append-only object store with roundtrip and crash tests (in progress, 7a done).
+- **Phase 0** (months 1–2): Rust core and CLI. Foundations done; in progress.
+- **Current step:** 7, object store. 7a done (in-memory store)
+- **Next step:** 7b next (verify on read, I4).
 
 ## Learning path
 
@@ -17,8 +18,8 @@ Newest status first; done items keep their commit so you can `git show` them.
 | 3 | Property tests with proptest | done | `aedd1af` |
 | 4 | `cargo xtask ci` + `ark-core` dependency rules | done | `55d55f2`, `0afd1f2` |
 | 5 | xtask subtasks, GitHub Actions matrix, cargo-deny, nightly CI | done | `bb6dbfb`..`576ea13` |
-| 6 | `docs/`: LESSONS, INVARIANTS, DECISIONS, ARCHITECTURE, PROGRESS, features | done | `533f600`, `b04bd44`, this one |
-| 7 | Object store: write/read by `ObjectId`, verify on read (I4), crash-safe (I3) | next | |
+| 6 | `docs/`: LESSONS, INVARIANTS, DECISIONS, ARCHITECTURE, PROGRESS, features | done | `533f600`, `b04bd44`, in progress (7a) |
+| 7 | Object store: write/read by `ObjectId`, verify on read (I4), crash-safe (I3) | in progress (7a) | |
 
 ## Roadmap
 

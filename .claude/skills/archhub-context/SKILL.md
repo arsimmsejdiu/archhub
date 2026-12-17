@@ -88,13 +88,14 @@ Key ideas:
 - Repo `arsimmsejdiu/archhub` (public for now; may go private again). Pinned Rust 1.97.0 (`rust-toolchain.toml` with rustfmt + clippy).
 - Crates: `ark-cli` (hello world, 1 test), `ark-core`, `xtask`. 8 tests green.
 - `book.md` (repo root) is a raw transcript of the step 2–4 sessions. Read it for detail.
-- **Steps 1–5 of the learning path are done:**
+- **Steps 1–6 of the learning path are done:**
   1. Strict workspace lints: `unsafe_code = forbid`, `missing_docs = warn`, clippy `pedantic` plus deny `unwrap_used`, `dbg_macro`, `todo`.
   2. `ark-core`: `ObjectId([u8; 32])` newtype (BLAKE3), derives Debug/Clone/Copy/PartialEq/Eq/Hash; `Display` as lowercase 64-char hex; `FromStr` with `ParseObjectIdError` (wrong length / `InvalidChar { .. }`; uppercase rejected), implements `std::error::Error`. Unit tests caught a real parser bug (Arsim wrote `== 2` instead of `== 0`).
   3. proptest (dev-dependency of `ark-core` only): roundtrip property tests. A `<< 3` vs `<< 4` break-it experiment showed shrinking. Commit `proptest-regressions/` only when it records a real bug.
   4. `cargo xtask ci` (alias in `.cargo/config.toml`): dependency rules first (`cargo tree -p ark-core -e normal`, bans tokio/reqwest/hyper/axum/sqlx/tauri), then fmt --check, clippy -D warnings, test. Stops at the first failure.
   5. CI: `xtask` subtasks `deps|fmt|deny|clippy|test` (`ci` runs them via `CHECKS.iter().all(..)`, stopping at the first failure). `.github/workflows/ci.yml` runs a matrix, one parallel job per subtask, `fail-fast: false`, on push to main, PRs, nightly at 06:00 UTC and manual dispatch. `deny.toml`: licenses allow-list MIT/Apache-2.0, yanked/unknown sources denied, duplicates warn. cargo-deny is installed in CI via `taiki-e/install-action`.
-- **Step 6 (docs/ skeleton) is next.**
+  6. `docs/`: ARCHITECTURE, DECISIONS (D1–D10, append-only), INVARIANTS (I1–I8 with "enforced by"), LESSONS, PROGRESS, `features/` (template + `ci-checks.md`). Update PROGRESS at the end of every step.
+- **Step 7 (typed, append-only object store; I1 roundtrip, I4 verify-on-read, I3 crash-safe) is next.** Start from `docs/PROGRESS.md`.
 
 ### Notes
 - Lessons (mistakes and what now catches them) live in `docs/LESSONS.md`; invariants in `docs/INVARIANTS.md`.

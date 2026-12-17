@@ -9,6 +9,7 @@ Rust workspace; later a C# Revit plugin and a TypeScript UI.
 - One concept per step. Small commits. Every step ends with `cargo xtask ci` passing.
 - Read `docs/LESSONS.md` and `docs/INVARIANTS.md` before changing code.
   When a mistake gets corrected, add a lesson.
+- Update `docs/PROGRESS.md` at the end of every step, in the same commit.
 
 ## Commands
 - Build: `cargo build`
@@ -22,7 +23,7 @@ Rust workspace; later a C# Revit plugin and a TypeScript UI.
 - `crates/ark-cli/` – the `ark` command (hello world for now)
 - `crates/ark-core/` – core types (`ObjectId`); must stay sync and offline
 - `crates/xtask/` – dev tasks and CI checks
-- `docs/` – LESSONS, INVARIANTS, DECISIONS (more in step 6)
+- `docs/` – ARCHITECTURE, DECISIONS, INVARIANTS, LESSONS, PROGRESS, features/ (one file per feature)
 
 Full background (decisions, architecture, business plan, factory rules, learning path):
 the `archhub-context` skill in `.claude/skills/`. Read it at the start of each session.

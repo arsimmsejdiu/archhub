@@ -22,7 +22,7 @@ Rust workspace; later a C# Revit plugin and a TypeScript UI.
 - `crates/ark-cli/` – the `ark` command (hello world for now)
 - `crates/ark-core/` – core types (`ObjectId`); must stay sync and offline
 - `crates/xtask/` – dev tasks and CI checks
-- `docs/` – LESSONS, INVARIANTS (more in step 6)
+- `docs/` – LESSONS, INVARIANTS, DECISIONS (more in step 6)
 
 Full background (decisions, architecture, business plan, factory rules, learning path):
 the `archhub-context` skill in `.claude/skills/`. Read it at the start of each session.

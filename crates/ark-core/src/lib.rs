@@ -1,4 +1,6 @@
 //! ArchHub core: content-addressed storage.
+pub mod store;
+
 /// The ID of a stored object: the BLAKE3 hash of its content.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ObjectId([u8; 32]);

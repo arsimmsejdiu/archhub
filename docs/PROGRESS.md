@@ -6,7 +6,7 @@ Newest status first; done items keep their commit so you can `git show` them.
 ## Now
 
 - **Phase 0** (months 1–2): Rust core and CLI. Foundations done; object store next.
-- **Next step:** 7, typed, append-only object store with roundtrip and crash tests.
+- **Next step:** 7, typed, append-only object store with roundtrip and crash tests (in progress, 7a done).
 
 ## Learning path
 

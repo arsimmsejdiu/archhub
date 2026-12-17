@@ -46,3 +46,9 @@ Each entry names the trust-ladder level that now catches it:
   to what. Off by one space is enough.
 - **Now caught by:** 2. GitHub and the editor reject invalid YAML. Habit: 2 spaces per level,
   and in a step list the keys after `- ` line up under the first key, not under the `-`.
+
+## The `;` bug
+- **What:** The four functions ended with `;` and returned nothing.
+- **Why:** `expected Option<&[u8]>, found ()`, the function expexted to return a value, when the function ended with a semicolon,
+  it got a mismatch and found empty.
+- **Now caught by** Rust compiler caught the error than after analyzing the code i faund that at the end of the function ityped a semicolon

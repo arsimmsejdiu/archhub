@@ -88,21 +88,16 @@ Key ideas:
 - Repo `arsimmsejdiu/archhub` (public for now; may go private again). Pinned Rust 1.97.0 (`rust-toolchain.toml` with rustfmt + clippy).
 - Crates: `ark-cli` (hello world, 1 test), `ark-core`, `xtask`. 8 tests green.
 - `book.md` (repo root) is a raw transcript of the step 2–4 sessions. Read it for detail.
-- **Steps 1–4 of the learning path are done:**
+- **Steps 1–5 of the learning path are done:**
   1. Strict workspace lints: `unsafe_code = forbid`, `missing_docs = warn`, clippy `pedantic` plus deny `unwrap_used`, `dbg_macro`, `todo`.
   2. `ark-core`: `ObjectId([u8; 32])` newtype (BLAKE3), derives Debug/Clone/Copy/PartialEq/Eq/Hash; `Display` as lowercase 64-char hex; `FromStr` with `ParseObjectIdError` (wrong length / `InvalidChar { .. }`; uppercase rejected), implements `std::error::Error`. Unit tests caught a real parser bug (Arsim wrote `== 2` instead of `== 0`).
   3. proptest (dev-dependency of `ark-core` only): roundtrip property tests. A `<< 3` vs `<< 4` break-it experiment showed shrinking. Commit `proptest-regressions/` only when it records a real bug.
   4. `cargo xtask ci` (alias in `.cargo/config.toml`): dependency rules first (`cargo tree -p ark-core -e normal`, bans tokio/reqwest/hyper/axum/sqlx/tauri), then fmt --check, clippy -D warnings, test. Stops at the first failure.
-- **Step 5 is next**, split into 5a (xtask subtasks `deps|fmt|clippy|test`, with `ci` running them all via `CHECKS.iter().all(..)`), 5b (GitHub Actions matrix: one parallel job per subtask, `fail-fast: false`) and 5c (cargo-deny as a new subtask).
-  - Promised in session 4: locally xtask stops early, but **CI runs fmt, clippy and tests as separate parallel jobs** so a PR shows every failure at once.
-- Factory docs (`docs/`, LESSONS.md, etc.) do not exist yet (step 6).
+  5. CI: `xtask` subtasks `deps|fmt|deny|clippy|test` (`ci` runs them via `CHECKS.iter().all(..)`, stopping at the first failure). `.github/workflows/ci.yml` runs a matrix, one parallel job per subtask, `fail-fast: false`, on push to main, PRs, nightly at 06:00 UTC and manual dispatch. `deny.toml`: licenses allow-list MIT/Apache-2.0, yanked/unknown sources denied, duplicates warn. cargo-deny is installed in CI via `taiki-e/install-action`.
+- **Step 6 (docs/ skeleton) is next.**
 
-### Gotchas Arsim has already hit (move to docs/LESSONS.md in step 6)
-- `cargo add` run at the root put `[dev-dependencies]` in the virtual manifest, so Cargo refused it. Use `-p <crate>`. A shared version would go in `[workspace.dependencies]`.
-- Test-only code (proptest) placed after the closing `}` of `mod tests` didn't compile, because dev-deps only exist under `#[cfg(test)]`.
-- `//!` must be the first line of a file; `///` documents the next item.
-- Strings escape the type checker: the typo `--al-targets` in xtask args only failed at runtime.
-- clippy `single_match_else`: use `if let … else` instead of a one-arm `match`.
+### Notes
+- Lessons (mistakes and what now catches them) live in `docs/LESSONS.md`; invariants in `docs/INVARIANTS.md`.
 - Session style: Arsim sometimes asks Claude to write the tests or edit the file directly ("change it on the file"). That's fine when he asks; otherwise he types.
 
 ## Learning path (next steps, one concept each)

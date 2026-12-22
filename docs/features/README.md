@@ -3,9 +3,9 @@
 One file per feature. It is the first thing to read before changing a feature,
 for people and agents alike. Copy the template below into `<feature>.md`.
 
-| Feature | File | Status |
-|---------|------|--------|
-| CI checks | `ci-checks.md` | built |
+| Feature   | File           | Status |
+|-----------|----------------|--------|
+| CI checks | `ci-checks.md` | built  |
 
 ## Template
 

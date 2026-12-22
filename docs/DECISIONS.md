@@ -138,3 +138,5 @@ old one's status to "Superseded by Dm" (the only edit allowed).
   one CI job running `cargo xtask ci` (shows one failure per round trip).
 - **Consequences:** A new check is added in one place (`run_check` and `CHECKS`)
   plus the CI matrix list.
+
+## D11: Encryption for later

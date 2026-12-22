@@ -3,6 +3,36 @@
 use crate::ObjectId;
 use std::collections::HashMap;
 
+/// Why reading an object from a store failed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ReadError {
+    /// Nothing is stored under this id.
+    NotFound(ObjectId),
+    /// The stored bytes hash to `found`, not to the `expected` id: they were damaged.
+    Corrupt {
+        /// The id that was asked for.
+        expected: ObjectId,
+        /// The hash of the bytes actually stored.
+        found: ObjectId,
+    },
+}
+
+impl std::fmt::Display for ReadError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NotFound(id) => write!(f, "object {id} not found"),
+            Self::Corrupt { expected, found } => {
+                write!(
+                    f,
+                    "object {expected} is corrupt: its content hashes to {found}"
+                )
+            }
+        }
+    }
+}
+
+impl std::error::Error for ReadError {}
+
 /// Keeps objects in memory, keyed by the hash of their content.
 ///
 /// Append-only: there is no way to change or remove an object (I2).
@@ -25,10 +55,32 @@ impl MemStore {
         id
     }
 
-    /// Returns the bytes stored under `id`, or `None` if there are none.
-    #[must_use]
-    pub fn get(&self, id: ObjectId) -> Option<&[u8]> {
-        self.objects.get(&id).map(Vec::as_slice)
+    /// Returns the bytes stored under `id`, checked against their hash (I4).
+    ///
+    /// # Errors
+    ///
+    /// [`ReadError::NotFound`] if nothing is stored under `id`, and
+    /// [`ReadError::Corrupt`] if the stored bytes no longer hash to `id`.
+    pub fn get(&self, id: ObjectId) -> Result<&[u8], ReadError> {
+        let Some(data) = self.objects.get(&id) else {
+            return Err(ReadError::NotFound(id));
+        };
+        let found = ObjectId::of(data);
+        if found != id {
+            return Err(ReadError::Corrupt {
+                expected: id,
+                found,
+            });
+        }
+        Ok(data)
+    }
+
+    /// Flips one bit of a stored object, to test that corruption is caught.
+    #[cfg(test)]
+    fn corrupt(&mut self, id: ObjectId) {
+        if let Some(byte) = self.objects.get_mut(&id).and_then(|data| data.first_mut()) {
+            *byte ^= 1;
+        }
     }
 
     /// Returns how many distinct objects the store holds.
@@ -53,7 +105,7 @@ mod tests {
     fn get_returns_what_put_stored() {
         let mut store = MemStore::new();
         let id = store.put(b"wall");
-        assert_eq!(store.get(id), Some(&b"wall"[..]));
+        assert_eq!(store.get(id), Ok(&b"wall"[..]));
     }
 
     #[test]
@@ -66,8 +118,20 @@ mod tests {
     }
 
     #[test]
-    fn missing_id_gives_none() {
+    fn missing_id_gives_not_found() {
         let store = MemStore::new();
-        assert_eq!(store.get(ObjectId::of(b"never stored")), None);
+        let id = ObjectId::of(b"never found");
+        assert_eq!(store.get(id), Err(ReadError::NotFound(id)));
+    }
+
+    #[test]
+    fn corrupted_object_is_rejected() {
+        let mut store = MemStore::new();
+        let id = store.put(b"window");
+        store.corrupt(id);
+        assert!(matches!(
+            store.get(id),
+            Err(ReadError::Corrupt { expected, .. }) if expected == id
+        ));
     }
 }

@@ -11,15 +11,15 @@ Newest status first; done items keep their commit so you can `git show` them.
 
 ## Learning path
 
-| Step | What                                                                         | Status                    | Commits                         |
-|------|------------------------------------------------------------------------------|---------------------------|---------------------------------|
-| 1    | Strict workspace lints                                                       | done                      | `1022652`                       |
-| 2    | `ObjectId`: BLAKE3 newtype, hex Display/FromStr, typed error                 | done                      | `5dc4e8c`..`e4aee78`            |
-| 3    | Property tests with proptest                                                 | done                      | `aedd1af`                       |
-| 4    | `cargo xtask ci` + `ark-core` dependency rules                               | done                      | `55d55f2`, `0afd1f2`            |
-| 5    | xtask subtasks, GitHub Actions matrix, cargo-deny, nightly CI                | done                      | `bb6dbfb`..`576ea13`            |
-| 6    | `docs/`: LESSONS, INVARIANTS, DECISIONS, ARCHITECTURE, PROGRESS, features    | done                      | `533f600`, `b04bd44`, `88c4db8` |  
-| 7    | Object store: write/read by `ObjectId`, verify on read (I4), crash-safe (I3) | in progress (7a, 7b done) | `b55319c`, `2fd7863`, this one  |
+| Step | What                                                                         | Status                                                      | Commits                         |
+|------|------------------------------------------------------------------------------|-------------------------------------------------------------|---------------------------------|
+| 1    | Strict workspace lints                                                       | done                                                        | `1022652`                       |
+| 2    | `ObjectId`: BLAKE3 newtype, hex Display/FromStr, typed error                 | done                                                        | `5dc4e8c`..`e4aee78`            |
+| 3    | Property tests with proptest                                                 | done                                                        | `aedd1af`                       |
+| 4    | `cargo xtask ci` + `ark-core` dependency rules                               | done                                                        | `55d55f2`, `0afd1f2`            |
+| 5    | xtask subtasks, GitHub Actions matrix, cargo-deny, nightly CI                | done                                                        | `bb6dbfb`..`576ea13`            |
+| 6    | `docs/`: LESSONS, INVARIANTS, DECISIONS, ARCHITECTURE, PROGRESS, features    | done                                                        | `533f600`, `b04bd44`, `88c4db8` |  
+| 7    | Object store: write/read by `ObjectId`, verify on read (I4), crash-safe (I3) | in progress (7a, 7b done, 7c done, next is 7d (disk store)) | `b55319c`, `2fd7863`, this one  |
 
 ## Roadmap
 

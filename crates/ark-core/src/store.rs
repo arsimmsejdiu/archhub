@@ -1,7 +1,13 @@
 //! An in-memory object store: content goes in, an `ObjectId` comes out.
+//! Object stores: content goes in, an `ObjectId` comes out.
+//!
+//! [`MemStore`] keeps objects in memory (for tests); [`FileStore`] keeps them on disk.
 
 use crate::ObjectId;
 use std::collections::HashMap;
+use std::fs;
+use std::io;
+use std::path::PathBuf;
 
 /// Why reading an object from a store failed.
 #[derive(Debug)]
@@ -35,6 +41,25 @@ impl std::fmt::Display for StoreError {
 }
 
 impl std::error::Error for StoreError {}
+
+impl From<io::Error> for StoreError {
+    fn from(err: io::Error) -> Self {
+        Self::Io(err)
+    }
+}
+
+/// Checks that `data` really is the object `id` (I4). Every store calls this on read.
+fn check_hash(id: ObjectId, data: &[u8]) -> Result<(), StoreError> {
+    let found = ObjectId::of(data);
+    if found == id {
+        Ok(())
+    } else {
+        Err(StoreError::Corrupt {
+            expected: id,
+            found,
+        })
+    }
+}
 
 /// What every object store can do, whether it keeps objects in memory or on disk.
 ///
@@ -104,14 +129,63 @@ impl ObjectStore for MemStore {
         let Some(data) = self.objects.get(&id) else {
             return Err(StoreError::NotFound(id));
         };
-        let found = ObjectId::of(data);
-        if found != id {
-            return Err(StoreError::Corrupt {
-                expected: id,
-                found,
-            });
-        }
+        check_hash(id, data)?;
         Ok(data.clone())
+    }
+}
+
+/// Keeps each object as a file named after its id, under a root folder.
+///
+/// An id `ab12…` is stored at `root/ab/12…`: the first two hex characters pick a
+/// subfolder, so no single folder ends up with millions of files.
+#[derive(Debug)]
+pub struct FileStore {
+    root: PathBuf,
+}
+
+impl FileStore {
+    /// Opens the store in `root`, creating the folder if it does not exist.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Io`] if the folder cannot be created.
+    pub fn open(root: impl Into<PathBuf>) -> Result<Self, StoreError> {
+        let root = root.into();
+        fs::create_dir_all(&root)?;
+        Ok(Self { root })
+    }
+
+    /// Where the object `id` lives on disk.
+    fn path_of(&self, id: ObjectId) -> PathBuf {
+        let hex = id.to_string();
+        self.root.join(&hex[..2]).join(&hex[2..])
+    }
+}
+
+impl ObjectStore for FileStore {
+    fn put(&mut self, data: &[u8]) -> Result<ObjectId, StoreError> {
+        let id = ObjectId::of(data);
+        let path = self.path_of(id);
+        if path.exists() {
+            return Ok(id);
+        }
+        if let Some(folder) = path.parent() {
+            fs::create_dir_all(folder)?;
+        }
+        fs::write(&path, data)?;
+        Ok(id)
+    }
+
+    fn get(&self, id: ObjectId) -> Result<Vec<u8>, StoreError> {
+        let data = match fs::read(self.path_of(id)) {
+            Ok(data) => data,
+            Err(err) if err.kind() == io::ErrorKind::NotFound => {
+                return Err(StoreError::NotFound(id));
+            }
+            Err(err) => return Err(StoreError::Io(err)),
+        };
+        check_hash(id, &data)?;
+        Ok(data)
     }
 }
 
@@ -158,6 +232,35 @@ mod tests {
         let mut store = MemStore::new();
         let id = store.put(b"window").expect("put");
         store.corrupt(id);
+        assert!(matches!(
+            store.get(id),
+            Err(StoreError::Corrupt { expected, .. }) if expected == id
+        ));
+    }
+
+    #[test]
+    fn file_store_follows_the_contract() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let mut store = FileStore::open(dir.path()).expect("open");
+        check_store_contract(&mut store);
+    }
+    #[test]
+    fn file_store_keeps_objects_after_reopening() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let id = {
+            let mut store = FileStore::open(dir.path()).expect("open");
+            store.put(b"stair").expect("put")
+        };
+        let store = FileStore::open(dir.path()).expect("reopen");
+        assert_eq!(store.get(id).expect("get"), b"stair");
+    }
+
+    #[test]
+    fn file_store_rejects_a_damaged_file() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let mut store = FileStore::open(dir.path()).expect("open");
+        let id = store.put(b"roof").expect("put");
+        fs::write(store.path_of(id), b"r00f").expect("damage the file");
         assert!(matches!(
             store.get(id),
             Err(StoreError::Corrupt { expected, .. }) if expected == id

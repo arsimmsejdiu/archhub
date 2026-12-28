@@ -68,4 +68,4 @@ Each entry names the trust-ladder level that now catches it:
   "Verify objects…"); the second of each pair was a docs fix, but `git log` can't tell.
 - **Why:** the fix was committed by reusing the last message instead of saying what it fixed.
 - **Now caught by:** 4. Review (`git log --oneline -5` before pushing). Not pushed yet:
-  `git commit --amend --no-edit`. Already pushed: a new commit named for the fix. Also add an empty line at the very end of the file. Git showed \ No newline at end of file.
+  `git commit --amend --no-edit`. Already pushed: a new commit named for the fix.

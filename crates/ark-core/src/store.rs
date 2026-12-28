@@ -4,8 +4,8 @@ use crate::ObjectId;
 use std::collections::HashMap;
 
 /// Why reading an object from a store failed.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ReadError {
+#[derive(Debug)]
+pub enum StoreError {
     /// Nothing is stored under this id.
     NotFound(ObjectId),
     /// The stored bytes hash to `found`, not to the `expected` id: they were damaged.
@@ -15,9 +15,11 @@ pub enum ReadError {
         /// The hash of the bytes actually stored.
         found: ObjectId,
     },
+    /// The operating system refused: disk full, no permission, file vanished.
+    Io(std::io::Error),
 }
 
-impl std::fmt::Display for ReadError {
+impl std::fmt::Display for StoreError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::NotFound(id) => write!(f, "object {id} not found"),
@@ -27,11 +29,12 @@ impl std::fmt::Display for ReadError {
                     "object {expected} is corrupt: its content hashes to {found}"
                 )
             }
+            Self::Io(err) => write!(f, "storage I/O failed: {err}"),
         }
     }
 }
 
-impl std::error::Error for ReadError {}
+impl std::error::Error for StoreError {}
 
 /// What every object store can do, whether it keeps objects in memory or on disk.
 ///
@@ -40,15 +43,20 @@ impl std::error::Error for ReadError {}
 /// the same id, and every read is checked against its hash (I4).
 pub trait ObjectStore {
     /// Stores `data` and returns its id. Storing the same bytes twice keeps one copy.
-    fn put(&mut self, data: &[u8]) -> ObjectId;
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Io`] if the object could not be written.
+    fn put(&mut self, data: &[u8]) -> Result<ObjectId, StoreError>;
 
     /// Returns a copy of the bytes stored under `id`, checked against their hash (I4).
     ///
     /// # Errors
     ///
-    /// [`ReadError::NotFound`] if nothing is stored under `id`, and
-    /// [`ReadError::Corrupt`] if the stored bytes no longer hash to `id`.
-    fn get(&self, id: ObjectId) -> Result<Vec<u8>, ReadError>;
+    /// [`StoreError::NotFound`] if nothing is stored under `id`, and
+    /// [`StoreError::Corrupt`] if the stored bytes no longer hash to `id`.
+    /// [`StoreError::Io`] if they could not be read.
+    fn get(&self, id: ObjectId) -> Result<Vec<u8>, StoreError>;
 }
 /// Keeps objects in memory, keyed by the hash of their content.
 ///
@@ -86,19 +94,19 @@ impl MemStore {
 }
 
 impl ObjectStore for MemStore {
-    fn put(&mut self, data: &[u8]) -> ObjectId {
+    fn put(&mut self, data: &[u8]) -> Result<ObjectId, StoreError> {
         let id = ObjectId::of(data);
         self.objects.entry(id).or_insert_with(|| data.to_vec());
-        id
+        Ok(id)
     }
 
-    fn get(&self, id: ObjectId) -> Result<Vec<u8>, ReadError> {
+    fn get(&self, id: ObjectId) -> Result<Vec<u8>, StoreError> {
         let Some(data) = self.objects.get(&id) else {
-            return Err(ReadError::NotFound(id));
+            return Err(StoreError::NotFound(id));
         };
         let found = ObjectId::of(data);
         if found != id {
-            return Err(ReadError::Corrupt {
+            return Err(StoreError::Corrupt {
                 expected: id,
                 found,
             });
@@ -114,15 +122,22 @@ mod tests {
 
     /// The rules every `ObjectStore` must follow. Call it once per store type.
     fn check_store_contract(store: &mut impl ObjectStore) {
-        let id = store.put(b"wall");
+        let id = store.put(b"wall").expect("put");
         assert_eq!(
-            store.get(id),
-            Ok(b"wall".to_vec()),
+            store.get(id).expect("get"),
+            b"wall",
             "get returns what put stored (I1)"
         );
-        assert_eq!(store.put(b"wall"), id, "same content gets the same id");
+        assert_eq!(
+            store.put(b"wall").expect("put again"),
+            id,
+            "same content gets the same id"
+        );
         let missing = ObjectId::of(b"never stored");
-        assert_eq!(store.get(missing), Err(ReadError::NotFound(missing)));
+        assert!(matches!(
+            store.get(missing),
+            Err(StoreError::NotFound(id)) if id == missing
+        ));
     }
 
     #[test]
@@ -133,27 +148,19 @@ mod tests {
     #[test]
     fn same_content_is_saved_once() {
         let mut store = MemStore::new();
-        let first = store.put(b"door");
-        let second = store.put(b"door");
-        assert_eq!(first, second);
+        store.put(b"door").expect("put");
+        store.put(b"door").expect("put again");
         assert_eq!(store.len(), 1);
-    }
-
-    #[test]
-    fn missing_id_gives_not_found() {
-        let store = MemStore::new();
-        let id = ObjectId::of(b"never found");
-        assert_eq!(store.get(id), Err(ReadError::NotFound(id)));
     }
 
     #[test]
     fn corrupted_object_is_rejected() {
         let mut store = MemStore::new();
-        let id = store.put(b"window");
+        let id = store.put(b"window").expect("put");
         store.corrupt(id);
         assert!(matches!(
             store.get(id),
-            Err(ReadError::Corrupt { expected, .. }) if expected == id
+            Err(StoreError::Corrupt { expected, .. }) if expected == id
         ));
     }
 }

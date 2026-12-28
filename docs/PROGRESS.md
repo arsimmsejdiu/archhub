@@ -6,20 +6,20 @@ Newest status first; done items keep their commit so you can `git show` them.
 ## Now
 
 - **Phase 0** (months 1–2): Rust core and CLI. Foundations done; object store in progress.
-- **Current step:** 7, object store. 7a done (in-memory store), 7b done (verify on read, I4).
-- **Next step:** 7c, a trait so memory and disk stores share one API.
+- **Current step:** 7, object store. Done: 7a in-memory store, 7b verify on read (I4), 7c `ObjectStore` trait, 7d1 `StoreError` with `Io`.
+- **Next step:** 7d2, `FileStore`: objects on disk.
 
 ## Learning path
 
-| Step | What                                                                         | Status                                                      | Commits                         |
-|------|------------------------------------------------------------------------------|-------------------------------------------------------------|---------------------------------|
-| 1    | Strict workspace lints                                                       | done                                                        | `1022652`                       |
-| 2    | `ObjectId`: BLAKE3 newtype, hex Display/FromStr, typed error                 | done                                                        | `5dc4e8c`..`e4aee78`            |
-| 3    | Property tests with proptest                                                 | done                                                        | `aedd1af`                       |
-| 4    | `cargo xtask ci` + `ark-core` dependency rules                               | done                                                        | `55d55f2`, `0afd1f2`            |
-| 5    | xtask subtasks, GitHub Actions matrix, cargo-deny, nightly CI                | done                                                        | `bb6dbfb`..`576ea13`            |
-| 6    | `docs/`: LESSONS, INVARIANTS, DECISIONS, ARCHITECTURE, PROGRESS, features    | done                                                        | `533f600`, `b04bd44`, `88c4db8` |  
-| 7    | Object store: write/read by `ObjectId`, verify on read (I4), crash-safe (I3) | in progress (7a, 7b done, 7c done, next is 7d (disk store)) | `b55319c`, `2fd7863`, this one  |
+| Step | What                                                                         | Status                              | Commits                                              |
+|------|------------------------------------------------------------------------------|-------------------------------------|------------------------------------------------------|
+| 1    | Strict workspace lints                                                       | done                                | `1022652`                                            |
+| 2    | `ObjectId`: BLAKE3 newtype, hex Display/FromStr, typed error                 | done                                | `5dc4e8c`..`e4aee78`                                 |
+| 3    | Property tests with proptest                                                 | done                                | `aedd1af`                                            |
+| 4    | `cargo xtask ci` + `ark-core` dependency rules                               | done                                | `55d55f2`, `0afd1f2`                                 |
+| 5    | xtask subtasks, GitHub Actions matrix, cargo-deny, nightly CI                | done                                | `bb6dbfb`..`576ea13`                                 |
+| 6    | `docs/`: LESSONS, INVARIANTS, DECISIONS, ARCHITECTURE, PROGRESS, features    | done                                | `533f600`, `b04bd44`, `88c4db8`                      |  
+| 7    | Object store: write/read by `ObjectId`, verify on read (I4), crash-safe (I3) | in progress (7a–7d1 done, 7d2 next) | `6b61ba5`..`40a053e`, this one                       |
 
 ## Roadmap
 

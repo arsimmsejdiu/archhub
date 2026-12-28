@@ -61,3 +61,11 @@ Each entry names the trust-ladder level that now catches it:
 - **Why:** the last expression _without_ `;` is the function's return value. A `;` makes
   it a statement: the value is computed, thrown away, and the function returns `()`.
 - **Now caught by:** 2. The compiler (type mismatch); its hint says "remove this semicolon".
+
+## A fix after a commit needs its own message, or `--amend` (2026-12)
+
+- **What:** two pairs of commits had identical messages ("Add in-memory object store",
+  "Verify objects…"); the second of each pair was a docs fix, but `git log` can't tell.
+- **Why:** the fix was committed by reusing the last message instead of saying what it fixed.
+- **Now caught by:** 4. Review (`git log --oneline -5` before pushing). Not pushed yet:
+  `git commit --amend --no-edit`. Already pushed: a new commit named for the fix. Also add an empty line at the very end of the file. Git showed \ No newline at end of file.

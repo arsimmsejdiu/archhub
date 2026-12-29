@@ -5,9 +5,12 @@ Newest status first; done items keep their commit so you can `git show` them.
 
 ## Now
 
-- **Phase 0** (months 1–2): Rust core and CLI. Foundations done; object store in progress.
-- **Current step:** 7, object store. Done: 7a in-memory store, 7b verify on read (I4), 7c `ObjectStore` trait, 7d1 `StoreError` with `Io`, 7d2 `FileStore` (objects on disk), 7e crash-safe writes (I3).
-- **Next step:** 7f, roundtrip property test for every store (I1); that finishes step 7.
+- **Phase 0** (months 1–2): Rust core and CLI. Foundations and object store done.
+- **Current step:** none; step 7 (object store) is done: memory and disk stores, verify on read (I4),
+  crash-safe writes (I3), roundtrip property tests (I1).
+- **Next step:** 8, plan the next learning path together. Proposal: `ark` CLI with clap
+  (`ark init`, raw `put`/`cat` on a `FileStore`), then chunking (FastCDC) and blobs, then
+  trees, versions and refs, then `ark save`/`log`/`restore`, then the 500 MB Revit benchmark.
 
 ## Learning path
 
@@ -19,7 +22,7 @@ Newest status first; done items keep their commit so you can `git show` them.
 | 4    | `cargo xtask ci` + `ark-core` dependency rules                               | done                                | `55d55f2`, `0afd1f2`                                 |
 | 5    | xtask subtasks, GitHub Actions matrix, cargo-deny, nightly CI                | done                                | `bb6dbfb`..`576ea13`                                 |
 | 6    | `docs/`: LESSONS, INVARIANTS, DECISIONS, ARCHITECTURE, PROGRESS, features    | done                                | `533f600`, `b04bd44`, `88c4db8`                      |  
-| 7    | Object store: write/read by `ObjectId`, verify on read (I4), crash-safe (I3) | in progress (7a–7e done, 7f next)   | `6b61ba5`..`432aeb2`, this one                       |
+| 7    | Object store: write/read by `ObjectId`, verify on read (I4), crash-safe (I3) | done                                | `6b61ba5`..`96f5d1b`, this one                       |
 
 ## Roadmap
 
@@ -34,5 +37,5 @@ Newest status first; done items keep their commit so you can `git show` them.
 
 ## Invariants enforced
 
-2 of 8: I3 (crash-safe writes; a kill-the-process test comes with `archctl crash`) and I4
-(memory and disk stores). Step 7 still targets I1.
+3 of 8: I1 at the object level (whole-file restore when `ark restore` exists), I3 (crash-safe
+writes; a kill-the-process test comes with `archctl crash`) and I4 (memory and disk stores).

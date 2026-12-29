@@ -316,4 +316,38 @@ mod tests {
         assert_ne!(first, second);
         assert_eq!(fs::read(&first).expect("read first"), b"first");
     }
+
+    /// I1 for any store: every value put in comes back byte for byte, under its own id.
+    fn check_roundtrip(store: &mut impl ObjectStore, values: &[Vec<u8>]) {
+        let ids: Vec<ObjectId> = values
+            .iter()
+            .map(|value| store.put(value).expect("put"))
+            .collect();
+        for (id, value) in ids.iter().zip(values) {
+            assert_eq!(*id, ObjectId::of(value));
+            assert_eq!(&store.get(*id).expect("get"), value);
+        }
+    }
+
+    use proptest::collection::vec;
+    use proptest::prelude::*;
+
+    proptest! {
+        #[test]
+        fn mem_store_roundtrips_any_bytes(values in vec(vec(any::<u8>(), 0..1024), 1..10)) {
+            check_roundtrip(&mut MemStore::new(), &values);
+        }
+    }
+
+    proptest! {
+        // Every put is two fsyncs, and they are slow: fewer cases keep `cargo test` fast.
+        #![proptest_config(ProptestConfig::with_cases(32))]
+
+        #[test]
+        fn file_store_roundtrips_any_bytes(values in vec(vec(any::<u8>(), 0..1024), 1..10)) {
+            let dir = tempfile::tempdir().expect("temp dir");
+            let mut store = FileStore::open(dir.path()).expect("open");
+            check_roundtrip(&mut store, &values);
+        }
+    }
 }

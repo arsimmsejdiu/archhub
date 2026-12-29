@@ -18,11 +18,12 @@ Not reachable by users yet. In code, through the `ObjectStore` trait:
   - `MemStore`: a `HashMap` in memory, for tests.
   - `FileStore`: one file per object in `root/ab/cdef…` (first two hex characters
     are the folder). `put` writes through `write_temp` + `fs::rename` + `sync_folder`.
-- Tests are in the same file, `mod tests`. `check_store_contract` runs the same
-  rules against every store type.
+- Tests are in the same file, `mod tests`. `check_store_contract` and `check_roundtrip`
+  run the same rules against every store type.
 
 ## How to verify
-- `cargo test -p ark-core store` runs all store tests (15 tests in ark-core in total).
+- `cargo test -p ark-core store` runs all store tests (17 tests in ark-core in total).
+- `cargo test -p ark-core roundtrips` runs only the I1 property tests.
 - Break I4: in `FileStore::get`, comment out `check_hash(id, &data)?;` and only
   `file_store_rejects_a_damaged_file` fails.
 - Break I3: in `write_temp`, make the temp path the real path
@@ -30,6 +31,9 @@ Not reachable by users yet. In code, through the `ObjectStore` trait:
   fails with `Corrupt` instead of `NotFound`. That is the bug a direct `fs::write` had.
 - Break unique temp names: change `.create_new(true)` to `.create(true).truncate(true)`
   and `temp_files_never_overwrite_each_other` fails.
+- Break I1 for big inputs only: after the `rename` in `put`, add
+  `if data.len() > 100 { fs::write(&path, &data[..100])?; }`. The contract test (4 bytes)
+  still passes; `file_store_roundtrips_any_bytes` fails and prints a `minimal failing input`.
 
 ## Gotchas
 - **Never write to the real path directly.** A crash leaves a half file under the
@@ -48,6 +52,12 @@ Not reachable by users yet. In code, through the `ObjectStore` trait:
   now. Its rename would fail and its save would return an error. Cleanup belongs in a later
   `verify-store` / gc pass run by `ark-agent` while it holds the store lock.
 - A `put` can now fail (`StoreError::Io`), for example on a full disk. Callers must handle it.
+- **The disk roundtrip test runs 32 cases, not 256**: every put does two fsyncs (about
+  7.5 s for 256 cases on macOS). `ProptestConfig::with_cases(32)` also ignores the
+  `PROPTEST_CASES` environment variable, so a deeper nightly run needs the case count read
+  from the environment first. The memory test uses the default and does follow it.
+- If a property test fails, proptest writes the case to `crates/ark-core/proptest-regressions/`.
+  Commit that file only when it records a real bug, not a break-it experiment.
 
 ## Invariants
 - **I3** crash leaves old or new state: temp file + `sync_all` + atomic `rename` in
@@ -55,5 +65,7 @@ Not reachable by users yet. In code, through the `ObjectStore` trait:
   `temp_files_never_overwrite_each_other`. A real kill-the-process test comes with `archctl crash`.
 - **I4** every read checked: `check_hash` in `MemStore::get` and `FileStore::get`;
   tests `corrupted_object_is_rejected`, `file_store_rejects_a_damaged_file`.
-- **I1** byte-identical restore: covered by the contract test for one value;
-  a property test over random bytes comes in 7f.
+- **I1** byte-identical restore, at the object level: `check_roundtrip` puts 1–9 random
+  values of 0–1023 bytes, then checks every `get` returns the same bytes under
+  `ObjectId::of(value)`; tests `mem_store_roundtrips_any_bytes`, `file_store_roundtrips_any_bytes`.
+  Whole-file restore gets its own test when `ark restore` exists.

@@ -84,22 +84,23 @@ Key ideas:
 - Phase 4 (15–24): ArchHub AI, RFIs, field markups, as-built, standards check, SSO, self-hosting.
 - Phase 5: more apps (3ds Max, Rhino, AutoCAD, ArchiCAD), IFC compare.
 
-## Current status (16 Dec 2026)
+## Current status (29 Dec 2026)
 - Repo `arsimmsejdiu/archhub` (public for now; may go private again). Pinned Rust 1.97.0 (`rust-toolchain.toml` with rustfmt + clippy).
-- Crates: `ark-cli` (hello world, 1 test), `ark-core`, `xtask`. 8 tests green.
+- Crates: `ark-cli` (hello world, 1 test), `ark-core` (17 tests), `xtask`. All green.
 - `book.md` (repo root) is a raw transcript of the step 2–4 sessions. Read it for detail.
-- **Steps 1–6 of the learning path are done:**
+- **Steps 1–7 of the learning path are done:**
   1. Strict workspace lints: `unsafe_code = forbid`, `missing_docs = warn`, clippy `pedantic` plus deny `unwrap_used`, `dbg_macro`, `todo`.
   2. `ark-core`: `ObjectId([u8; 32])` newtype (BLAKE3), derives Debug/Clone/Copy/PartialEq/Eq/Hash; `Display` as lowercase 64-char hex; `FromStr` with `ParseObjectIdError` (wrong length / `InvalidChar { .. }`; uppercase rejected), implements `std::error::Error`. Unit tests caught a real parser bug (Arsim wrote `== 2` instead of `== 0`).
   3. proptest (dev-dependency of `ark-core` only): roundtrip property tests. A `<< 3` vs `<< 4` break-it experiment showed shrinking. Commit `proptest-regressions/` only when it records a real bug.
   4. `cargo xtask ci` (alias in `.cargo/config.toml`): dependency rules first (`cargo tree -p ark-core -e normal`, bans tokio/reqwest/hyper/axum/sqlx/tauri), then fmt --check, clippy -D warnings, test. Stops at the first failure.
   5. CI: `xtask` subtasks `deps|fmt|deny|clippy|test` (`ci` runs them via `CHECKS.iter().all(..)`, stopping at the first failure). `.github/workflows/ci.yml` runs a matrix, one parallel job per subtask, `fail-fast: false`, on push to main, PRs, nightly at 06:00 UTC and manual dispatch. `deny.toml`: licenses allow-list MIT/Apache-2.0, yanked/unknown sources denied, duplicates warn. cargo-deny is installed in CI via `taiki-e/install-action`.
   6. `docs/`: ARCHITECTURE, DECISIONS (D1–D10, append-only), INVARIANTS (I1–I8 with "enforced by"), LESSONS, PROGRESS, `features/` (template + `ci-checks.md`). Update PROGRESS at the end of every step.
-- **Step 7 (typed, append-only object store; I1 roundtrip, I4 verify-on-read, I3 crash-safe) is next.** Start from `docs/PROGRESS.md`.
+  7. Object store in `crates/ark-core/src/store.rs` (feature map: `docs/features/object-store.md`): `ObjectStore` trait (`put`/`get`, both return `Result<_, StoreError>`), `StoreError` (`NotFound`, `Corrupt`, `Io` with `From<io::Error>` and `source`), `check_hash` (I4), `MemStore` (HashMap), `FileStore` (`root/ab/cdef…`; `put` = `write_temp` with `create_new` + `sync_all`, then `rename`, then `sync_folder`, for I3). Tests: `check_store_contract` and `check_roundtrip` helpers used by both stores, crash simulation (`crash_before_rename_leaves_no_object`), proptest roundtrips (disk store 32 cases because fsync is slow). Invariants enforced: I1 (object level), I3, I4.
+- **Step 8 is next: plan the next learning path with Arsim.** Proposal in `docs/PROGRESS.md` (clap CLI `ark init` + raw put/cat, then FastCDC chunking and blobs, trees/versions/refs, `ark save/log/restore`, 500 MB benchmark). Open threads: deeper nightly proptest runs (case count from the environment), tmp-file cleanup by ark-agent under a store lock, empty `D11` heading in DECISIONS.
 
 ### Notes
 - Lessons (mistakes and what now catches them) live in `docs/LESSONS.md`; invariants in `docs/INVARIANTS.md`.
-- Session style: Arsim sometimes asks Claude to write the tests or edit the file directly ("change it on the file"). That's fine when he asks; otherwise he types.
+- Session style: Arsim types the Rust code from Claude's step instructions; he often asks Claude to answer the end-of-step question and to write the docs (PROGRESS, INVARIANTS, feature maps, LESSONS) in full, so he can learn the style. Claude prototypes each step in the scratchpad first and states the expected test count.
 
 ## Learning path (next steps, one concept each)
 1. Strict lints in `Cargo.toml` (why each one exists), fix what they flag.

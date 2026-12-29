@@ -45,17 +45,17 @@ and the stricter the code (D1, D5).
 
 ## Crates
 
-| Crate             | Job                                                                    | Status                                                  |
-|-------------------|------------------------------------------------------------------------|---------------------------------------------------------|
-| `ark-core`        | Objects, ids, chunking, versions, restore. Sync and offline only (D5). | **built:** `ObjectId`, `ObjectStore` trait, `MemStore`  |
-| `ark-cli`         | The `ark` command (`init`, `save`, `log`, `restore`).                  | **built:** hello world                                  |
-| `xtask`           | Developer checks: `cargo xtask ci` and its subtasks (D10).             | **built**                                               |      
-| `ark-store`       | On-disk object store in `.arch/`, crash-safe writes (I3).              | planned (for now the store lives in `ark-core`)         |
-| `ark-proto`       | Shared request/response types for agent and server.                    | planned                                                 |
-| `ark-index`       | Model index: elements per version (D8).                                | planned                                                 |
-| `ark-agent`       | Local service the plugins and desktop app talk to (D4).                | planned                                                 |
-| `archhub-api`     | Server: sync, locks, accounts (axum, sqlx, S3).                        | planned                                                 |
-| `archhub-workers` | Background jobs: thumbnails, index, AI review.                         | planned                                                 |
+| Crate             | Job                                                                    | Status                                                        |
+|-------------------|------------------------------------------------------------------------|---------------------------------------------------------------|
+| `ark-core`        | Objects, ids, chunking, versions, restore. Sync and offline only (D5). | **built:** `ObjectId`, `ObjectStore`, `MemStore`, `FileStore` |
+| `ark-cli`         | The `ark` command (`init`, `save`, `log`, `restore`).                  | **built:** hello world                                        |
+| `xtask`           | Developer checks: `cargo xtask ci` and its subtasks (D10).             | **built**                                                     |      
+| `ark-store`       | On-disk object store in `.arch/`, crash-safe writes (I3).              | planned (`FileStore` lives in `ark-core` for now)             |
+| `ark-proto`       | Shared request/response types for agent and server.                    | planned                                                       |
+| `ark-index`       | Model index: elements per version (D8).                                | planned                                                       |
+| `ark-agent`       | Local service the plugins and desktop app talk to (D4).                | planned                                                       |
+| `archhub-api`     | Server: sync, locks, accounts (axum, sqlx, S3).                        | planned                                                       |
+| `archhub-workers` | Background jobs: thumbnails, index, AI review.                         | planned                                                       |
 
 Dependency direction: everything may depend on `ark-core`; `ark-core` depends
 on nothing async, network, database or UI (checked by `cargo xtask deps`).

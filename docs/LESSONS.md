@@ -69,3 +69,23 @@ Each entry names the trust-ladder level that now catches it:
 - **Why:** the fix was committed by reusing the last message instead of saying what it fixed.
 - **Now caught by:** 4. Review (`git log --oneline -5` before pushing). Not pushed yet:
   `git commit --amend --no-edit`. Already pushed: a new commit named for the fix.
+
+## A test without `#[test]` never runs (2026-12)
+
+- **What:** two `FileStore` tests had no `#[test]` above them. `cargo test` would have
+  passed without running them.
+- **Why:** `#[test]` is what tells Cargo to run a function as a test. Without it, the
+  function is an ordinary helper that nothing calls. (The reverse of `check_store_contract`,
+  a helper that takes an argument and so must *not* have `#[test]`.)
+- **Now caught by:** 2. clippy with `-D warnings` fails on dead code ("function is never used").
+  Check: the test count in `cargo test` goes up by the number of tests you added.
+
+## Doc comments are Markdown about the code, not notes (2026-12)
+
+- **What:** a learning note pasted as `///` above the `use` lines failed clippy with
+  "backticks are unbalanced" (`` `fs::write`` `` opened with one backtick, closed with two).
+- **Why:** doc comments are rendered as Markdown, so backticks come in pairs. And `///`
+  documents the item below it; on a `use` line it is never shown. Docs say what the code
+  does for someone using it; notes on how Rust works go in `book.md`.
+- **Now caught by:** 2. clippy `doc_markdown` (pedantic) for the backticks; 4. review for
+  the content.

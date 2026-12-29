@@ -21,7 +21,7 @@ Rust workspace; later a C# Revit plugin and a TypeScript UI.
 
 ## Layout
 - `crates/ark-cli/` – the `ark` command (hello world for now)
-- `crates/ark-core/` – core types (`ObjectId`); must stay sync and offline
+- `crates/ark-core/` – core types (`ObjectId`) and object stores (`MemStore`, `FileStore`); must stay sync and offline
 - `crates/xtask/` – dev tasks and CI checks
 - `docs/` – ARCHITECTURE, DECISIONS, INVARIANTS, LESSONS, PROGRESS, features/ (one file per feature)
 

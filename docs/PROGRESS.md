@@ -6,8 +6,8 @@ Newest status first; done items keep their commit so you can `git show` them.
 ## Now
 
 - **Phase 0** (months 1–2): Rust core and CLI. Foundations done; object store in progress.
-- **Current step:** 7, object store. Done: 7a in-memory store, 7b verify on read (I4), 7c `ObjectStore` trait, 7d1 `StoreError` with `Io`, 7d2 `FileStore` (objects on disk).
-- **Next step:** 7e, crash-safe writes (I3): temp file, fsync, rename.
+- **Current step:** 7, object store. Done: 7a in-memory store, 7b verify on read (I4), 7c `ObjectStore` trait, 7d1 `StoreError` with `Io`, 7d2 `FileStore` (objects on disk), 7e crash-safe writes (I3).
+- **Next step:** 7f, roundtrip property test for every store (I1); that finishes step 7.
 
 ## Learning path
 
@@ -19,7 +19,7 @@ Newest status first; done items keep their commit so you can `git show` them.
 | 4    | `cargo xtask ci` + `ark-core` dependency rules                               | done                                | `55d55f2`, `0afd1f2`                                 |
 | 5    | xtask subtasks, GitHub Actions matrix, cargo-deny, nightly CI                | done                                | `bb6dbfb`..`576ea13`                                 |
 | 6    | `docs/`: LESSONS, INVARIANTS, DECISIONS, ARCHITECTURE, PROGRESS, features    | done                                | `533f600`, `b04bd44`, `88c4db8`                      |  
-| 7    | Object store: write/read by `ObjectId`, verify on read (I4), crash-safe (I3) | in progress (7a–7d2 done, 7e next)  | `6b61ba5`..`25cb25d`, this one                       |
+| 7    | Object store: write/read by `ObjectId`, verify on read (I4), crash-safe (I3) | in progress (7a–7e done, 7f next)   | `6b61ba5`..`432aeb2`, this one                       |
 
 ## Roadmap
 
@@ -34,4 +34,5 @@ Newest status first; done items keep their commit so you can `git show` them.
 
 ## Invariants enforced
 
-1 of 8: I4 (memory and disk stores). Step 7 still targets I1 and I3.
+2 of 8: I3 (crash-safe writes; a kill-the-process test comes with `archctl crash`) and I4
+(memory and disk stores). Step 7 still targets I1.

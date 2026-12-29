@@ -1,13 +1,11 @@
-//! An in-memory object store: content goes in, an `ObjectId` comes out.
 //! Object stores: content goes in, an `ObjectId` comes out.
 //!
 //! [`MemStore`] keeps objects in memory (for tests); [`FileStore`] keeps them on disk.
-
 use crate::ObjectId;
 use std::collections::HashMap;
-use std::fs;
-use std::io;
-use std::path::PathBuf;
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
 
 /// Why reading an object from a store failed.
 #[derive(Debug)]
@@ -160,6 +158,34 @@ impl FileStore {
         let hex = id.to_string();
         self.root.join(&hex[..2]).join(&hex[2..])
     }
+
+    /// Writes `data` to a new temporary file next to `path` and flushes it to disk.
+    ///
+    /// Temp names end in `.tmpN`; object names never contain a dot, so a crash
+    /// can leave junk behind but never a half-written object.
+    fn write_temp(path: &Path, data: &[u8]) -> Result<PathBuf, StoreError> {
+        for n in 0..1000 {
+            let tmp = path.with_extension(format!("tmp{n}"));
+            match OpenOptions::new().write(true).create_new(true).open(&tmp) {
+                Ok(mut file) => {
+                    file.write_all(data)?;
+                    file.sync_all()?;
+                    return Ok(tmp);
+                }
+                Err(err) if err.kind() == io::ErrorKind::AlreadyExists => {}
+                Err(err) => return Err(err.into()),
+            }
+        }
+        Err(io::Error::from(io::ErrorKind::AlreadyExists).into())
+    }
+}
+
+/// Makes a rename inside `folder` survive power loss. Unix only: Windows cannot open folders.
+fn sync_folder(folder: &Path) -> Result<(), StoreError> {
+    if cfg!(unix) {
+        File::open(folder)?.sync_all()?;
+    }
+    Ok(())
 }
 
 impl ObjectStore for FileStore {
@@ -169,10 +195,11 @@ impl ObjectStore for FileStore {
         if path.exists() {
             return Ok(id);
         }
-        if let Some(folder) = path.parent() {
-            fs::create_dir_all(folder)?;
-        }
-        fs::write(&path, data)?;
+        let folder = path.parent().unwrap_or(&self.root);
+        fs::create_dir_all(folder)?;
+        let tmp = Self::write_temp(&path, data)?;
+        fs::rename(&tmp, &path)?;
+        sync_folder(folder)?;
         Ok(id)
     }
 
@@ -265,5 +292,28 @@ mod tests {
             store.get(id),
             Err(StoreError::Corrupt { expected, .. }) if expected == id
         ));
+    }
+
+    #[test]
+    fn crash_before_rename_leaves_no_object() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let mut store = FileStore::open(dir.path()).expect("open");
+        let id = ObjectId::of(b"beam");
+        let path = store.path_of(id);
+        fs::create_dir_all(path.parent().expect("folder")).expect("create folder");
+        FileStore::write_temp(&path, b"be").expect("half a temp file"); // power fails here
+        assert!(matches!(store.get(id), Err(StoreError::NotFound(missing)) if missing == id));
+        assert_eq!(store.put(b"beam").expect("put after crash"), id);
+        assert_eq!(store.get(id).expect("get"), b"beam");
+    }
+
+    #[test]
+    fn temp_files_never_override_each_other() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let path = dir.path().join("object");
+        let first = FileStore::write_temp(&path, b"first").expect("first temp");
+        let second = FileStore::write_temp(&path, b"second").expect("second temp");
+        assert_ne!(first, second);
+        assert_eq!(fs::read(&first).expect("read first"), b"first");
     }
 }

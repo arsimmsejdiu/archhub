@@ -5,12 +5,11 @@ Newest status first; done items keep their commit so you can `git show` them.
 
 ## Now
 
-- **Phase 0** (months 1–2): Rust core and CLI. Foundations and object store done.
-- **Current step:** none; step 7 (object store) is done: memory and disk stores, verify on read (I4),
-  crash-safe writes (I3), roundtrip property tests (I1).
-- **Next step:** 8, plan the next learning path together. Proposal: `ark` CLI with clap
-  (`ark init`, raw `put`/`cat` on a `FileStore`), then chunking (FastCDC) and blobs, then
-  trees, versions and refs, then `ark save`/`log`/`restore`, then the 500 MB Revit benchmark.
+- **Phase 0** (months 1–2): Rust core and CLI. Foundations and object store done; CLI in progress.
+- **Current step:** 8, the `ark` CLI. Done: 8a clap and `ark init`.
+- **Next step:** 8b, `ark put <file>`: store a file, print its `ObjectId`.
+- **Then (agreed order):** 8c `ark cat <id>`; 9 chunking (FastCDC) and blobs; 10 trees,
+  versions and refs; 11 `ark save`/`log`/`restore`; 12 benchmark on a real 500 MB Revit file.
 
 ## Learning path
 
@@ -23,6 +22,7 @@ Newest status first; done items keep their commit so you can `git show` them.
 | 5    | xtask subtasks, GitHub Actions matrix, cargo-deny, nightly CI                | done                                | `bb6dbfb`..`576ea13`                                 |
 | 6    | `docs/`: LESSONS, INVARIANTS, DECISIONS, ARCHITECTURE, PROGRESS, features    | done                                | `533f600`, `b04bd44`, `88c4db8`                      |  
 | 7    | Object store: write/read by `ObjectId`, verify on read (I4), crash-safe (I3) | done                                | `6b61ba5`..`96f5d1b`, this one                       |
+| 8    | `ark` CLI with clap: `init`, `put`, `cat`                                    | in progress (8a done, 8b next)      | this one                                             |
 
 ## Roadmap
 

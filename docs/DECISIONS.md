@@ -139,3 +139,20 @@ old one's status to "Superseded by Dm" (the only edit allowed).
 - **Consequences:** A new check is added in one place (`run_check` and `CHECKS`)
   plus the CI matrix list.
   
+
+## D11: Licenses are allowed one by one, each with a reason (2026-12)
+
+- **Status:** Accepted
+- **Context:** clap's derive macro pulls in `unicode-ident`, licensed
+  `(MIT OR Apache-2.0) AND Unicode-3.0`. cargo-deny rejected it: only MIT and Apache-2.0
+  were allowed.
+- **Decision:** Allow `Unicode-3.0`. Any new license goes into `deny.toml` by hand,
+  with a comment naming the crate that needs it and why the license is acceptable.
+- **Why:** Unicode-3.0 is short, permissive and OSI approved (use, copy, sell; keep the
+  notice). Almost every Rust macro crate depends on `unicode-ident`. Adding licenses one
+  at a time keeps copyleft (GPL, AGPL) from slipping in through a dependency, which would
+  matter for the paid ArchHub platform.
+- **Rejected:** Allowing every OSI-approved license (would let copyleft in); avoiding
+  clap's derive (more code for no gain).
+- **Consequences:** A dependency with a new license fails `cargo xtask deny` until a
+  person decides. The comment in `deny.toml` is where the reason lives.

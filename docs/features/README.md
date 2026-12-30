@@ -7,6 +7,7 @@ for people and agents alike. Copy the template below into `<feature>.md`.
 |--------------|-------------------|-----------------------|
 | CI checks    | `ci-checks.md`    | built                 |
 | Object store | `object-store.md` | built (memory, disk)  |
+| `ark` CLI    | `cli.md`          | in progress (`init`)  |
 
 ## Template
 

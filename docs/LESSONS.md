@@ -89,3 +89,13 @@ Each entry names the trust-ladder level that now catches it:
   does for someone using it; notes on how Rust works go in `book.md`.
 - **Now caught by:** 2. clippy `doc_markdown` (pedantic) for the backticks; 4. review for
   the content.
+
+## Docs must name tests that exist (2026-12)
+
+- **What:** the test was typed as `temp_files_never_override_each_other`, but INVARIANTS and
+  the object-store feature map name `temp_files_never_overwrite_each_other`. Committed in
+  `96f5d1b`; found in step 8a.
+- **Why:** test names in docs are text, so nothing checks them (like the first lesson). And
+  the words differ: *overwrite* is "write over", *override* is "take precedence".
+- **Now caught by:** 4. Review: after a step, `grep` each test name in the docs against the
+  code. A later xtask check can make it 2: every test named in `INVARIANTS.md` must exist.

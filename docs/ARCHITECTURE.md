@@ -48,7 +48,7 @@ and the stricter the code (D1, D5).
 | Crate             | Job                                                                    | Status                                                        |
 |-------------------|------------------------------------------------------------------------|---------------------------------------------------------------|
 | `ark-core`        | Objects, ids, chunking, versions, restore. Sync and offline only (D5). | **built:** `ObjectId`, `ObjectStore`, `MemStore`, `FileStore` |
-| `ark-cli`         | The `ark` command (`init`, `save`, `log`, `restore`).                  | **built:** hello world                                        |
+| `ark-cli`         | The `ark` command (`init`, `save`, `log`, `restore`).                  | **built:** `ark init` (clap)                                  |
 | `xtask`           | Developer checks: `cargo xtask ci` and its subtasks (D10).             | **built**                                                     |      
 | `ark-store`       | On-disk object store in `.arch/`, crash-safe writes (I3).              | planned (`FileStore` lives in `ark-core` for now)             |
 | `ark-proto`       | Shared request/response types for agent and server.                    | planned                                                       |

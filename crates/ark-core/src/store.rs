@@ -308,7 +308,7 @@ mod tests {
     }
 
     #[test]
-    fn temp_files_never_override_each_other() {
+    fn temp_files_never_overwrite_each_other() {
         let dir = tempfile::tempdir().expect("temp dir");
         let path = dir.path().join("object");
         let first = FileStore::write_temp(&path, b"first").expect("first temp");
